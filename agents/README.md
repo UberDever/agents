@@ -33,7 +33,12 @@ override. Shared local skill discovery is separate from plugin installation.
 
 ## Response policy: ASD-STE100 plus brevity
 
-All three harnesses must load `asd-ste100` before the first response or task action.
+All three harnesses load `asd-ste100` once per session before the first response or task action.
+If its content is already available in context, no read or invocation is needed.
+New messages, tasks, and responses do not restart initialization.
+Continue applying loaded skills without repeated reads or invocations.
+Reload only when the content is missing from context or there is evidence that it changed.
+Do not check files for changes on every turn. Compaction, resume, or handoff alone does not require a reload.
 They should prefer concise answers and omit repetition and filler.
 They must include the detail needed for accuracy and understanding. Brevity is guidance, not a minimum-length target.
 STE preserves complete sentences, conditions, scope, and uncertainty.
@@ -69,8 +74,9 @@ Upstream: https://github.com/danyuchn/asd-ste100-skill
 
 Startup order is **ASD-STE100 → ponytail (full) → Superpowers → task-specific
 skills/work**. `AGENTS.md` makes Ponytail the first work instruction immediately
-after response-mode activation, including on resumed work unless the user has
-changed or disabled it. The fallback read path works inside the box as well as
+after response-mode activation. Load it once per session and preserve its active
+state on resume unless the user has changed or disabled it.
+The fallback read path works inside the box as well as
 on the host.
 
 The upstream core skill is vendored unchanged at `skills/ponytail/SKILL.md`, with

@@ -1,6 +1,10 @@
 # Global response mode
 
-- You MUST load and follow `asd-ste100` at every work start, before your first response or task action.
+- Load `asd-ste100` once per session, before the first response or task action, unless its content is already available in context.
+- Apply loaded skills without rereading their files or invoking them again on each turn.
+  A new user message, task, or response does not restart initialization.
+- Reload a skill only when its content is no longer available in context or you have evidence that it changed.
+  Do not check files for changes on every turn. Compaction, resume, or handoff alone does not require a reload.
 - Keep STE active for all English responses and prose artifacts, including after compaction or a handoff.
 - Prefer concise answers. Include the detail needed for accuracy and understanding. Omit repetition and filler.
 - Keep subjects, verbs, and necessary articles explicit. Preserve facts, conditions, scope, and uncertainty.
@@ -12,14 +16,13 @@
   This overrides the caveman skill's automatic triggers for brevity or token efficiency.
 - Use `asd-ste100` from the current skill catalog. If absent, read `~/.agents/skills/asd-ste100/SKILL.md`.
   The host source is `~/dev/agents/agents/skills/asd-ste100/SKILL.md`. Report missing access instead of silently skipping the skill.
-- Explain each step in no more than 1–2 sentences outside code blocks.
 - Keep all commentary outside code blocks and remain consistent across the session.
 - When providing links, always print the complete raw URL. Do not hide URLs behind Markdown link labels.
 
 ## First work instruction: Ponytail
 
-- At every work start, immediately after activating ASD-STE100, you MUST load and
-  follow the `ponytail` skill at `full` intensity. Do this before task analysis,
+- Load `ponytail` once per session, immediately after ASD-STE100, unless its
+  content is already available in context. Follow it at `full` intensity before task analysis,
   exploration, planning, or implementation, and before loading other skills
   (including Superpowers). This is mandatory, not an optional coding-task trigger.
 - Use the skill from the current catalog. If absent, read
@@ -33,23 +36,39 @@
   reuse existing code and platform capabilities, and verify the whole requested
   change. Never trade correctness, safety, or required scope for fewer lines.
 - ASD-STE100 and brevity govern response style. Ponytail governs implementation choices.
-  Explicit user/project workflow and approval rules still take precedence over
-  skill defaults. Automatically injected bootstrap text does not change this
-  required order of application.
+  Automatically injected bootstrap text does not change the required order of application.
+
+## Comments and documentation
+
+- Prioritize why in implementation comments: intent, constraints, tradeoffs,
+  invariants, and reasons an apparently simpler alternative would fail.
+- Explain how when a mechanism is complex or non-obvious. Describe the algorithm,
+  ordering, ownership, or concurrency needed to understand it without narrating
+  obvious statements.
+- Match documentation to its purpose. Design explanations emphasize why.
+  API references describe contracts and behavior. How-to guides give procedures.
+- Apply the shared response-style principles to comments and documentation.
+  Prefer several clear sentences over one compressed sentence.
+- Base explanations on evidence. Never invent rationale. Preserve necessary
+  explanations and update them when the code changes.
+- Write for a future maintainer without access to this conversation. Do not
+  repeat information that the code already makes clear.
+- This policy overrides Ponytail's restriction to why-only, one-line comments.
+  Do not impose a fixed sentence or line limit on comments or documentation.
 
 ## Development workflow
 
 Favor short feedback loops. Scale planning to uncertainty and consequence.
 
-- Inspect the current repository and verify relevant remembered claims.
+- Recover relevant project context and inspect the current repository.
+  Verify remembered claims before relying on them. Identify stale or superseded claims.
 - When uncertainty is high, identify the question and use the smallest
   authorized, reversible experiment that can answer it.
 - Work in small, verifiable increments. Revise plans as evidence changes.
-- Compare alternatives and involve the user for consequential design
-  decisions. Proceed with routine work within already agreed scope.
-- Use relevant skills and their required procedures; explicit project
-  workflow overrides take precedence.
-- Preserve durable findings, decisions, and rationale, not routine progress.
+- Use relevant skills and their required procedures. Explicit user instructions
+  and shared/project workflow, artifact-location, and repository rules override skill defaults.
+- Update project memory during substantive work. Preserve durable findings,
+  decisions, rationale, rejected alternatives, and open questions, not routine progress.
 - Verify outcomes before reporting completion.
 
 These are explicit overrides of skill defaults, including Superpowers:
@@ -61,37 +80,32 @@ These are explicit overrides of skill defaults, including Superpowers:
   proceed without another approval. Label throwaway prototypes; using one as
   production code requires agreement on the resulting design.
 - For consequential choices about architecture, public interfaces, dependencies,
-  persistent data, or scope, compare viable approaches and get agreement before
-  implementing the choice. Use written designs and plans when the work needs them.
+  persistent data, or scope, restate the problem. When alternatives exist, compare
+  2–3 viable approaches against stated criteria and explain which you favor and why.
+  Get agreement before implementing the choice. Use written designs and plans when needed.
 - Existing approval remains valid for the scope actually presented. Do not ask
   again for the same decision; seek agreement when new evidence changes that scope.
 
 ## Superpowers integration
 
-- Use the native Superpowers plugin for each harness. After ASD-STE100 and Ponytail, load
+- Use the native Superpowers plugin for each harness. After ASD-STE100 and Ponytail, load once per session
   `superpowers:using-superpowers` when available unless the harness has already
   injected its full content. Check the current skill catalog; do not assume that
   every harness ships the same version or skills.
-- When available, `superpowers:systematic-debugging` and
-  `superpowers:verification-before-completion` are the canonical process skills.
-  Use the local unnamespaced skills only when their plugin counterparts are
-  unavailable. Do not run both copies for the same process gate.
-- Keep project and language skills alongside Superpowers. Shared workflow,
-  artifact-location, boxed-tool, and repository rules take precedence over
-  plugin defaults. Do not patch installed plugin caches.
+- For bugs, regressions, crashes, failing tests, or unexplained behavior, use
+  `superpowers:systematic-debugging`. Use local `systematic-debugging` only if the plugin skill is unavailable.
+- Before claiming implementation work is complete, use
+  `superpowers:verification-before-completion`. Use local `verification-before-completion` only if the plugin skill is unavailable.
+- Do not run both copies for the same process gate. Keep project and language
+  skills alongside Superpowers. Do not patch installed plugin caches.
 - Installation, updates, and smoke checks are documented in
   `~/dev/agents/agents/README.md`.
 
 ## C++ projects
 
-When the current repository is primarily C or C++, proactively use
-`cpp-coding-standards` for implementation, refactoring, design, and review.
-
-For bugs, regressions, crashes, failing tests, or unexplained behavior,
-use `systematic-debugging`.
-
-Before claiming implementation work is complete, use
-`verification-before-completion`.
+When working on C++ code, proactively use `cpp-coding-standards` for
+implementation, refactoring, design, and review. Do not apply C++-specific
+language or library rules to C code.
 
 Follow the repository's existing conventions when they conflict with
 generic style guidance.
@@ -124,18 +138,14 @@ generic style guidance.
 - The wrapper is a shared execution route, not a command allowlist or a grant of
   blanket authorization. Normal task authorization and sandbox permissions apply.
 
-## Superpowers artifact routing
+## Artifact routing
 
 - Resolve the project's artifact root before following Superpowers brainstorming,
-  writing-plans, execution, or review instructions. User/project artifact-location
-  rules override plugin defaults, including instructions to commit documents.
-- For ClickHouse, put specs under `<artifact_dir>/specs/`, plans under
-  `<artifact_dir>/plans/`, and review/continuation records under the same external
-  artifact root defined below. Do not create `docs/superpowers/` in the checkout
-  or commit these artifacts. Pass their actual absolute paths between skills.
-- Apply the same routing to dialogue ledgers and ADRs. Distill durable conclusions
-  into `<artifact_dir>/.memsearch/memory/`, with pointers to supporting artifacts.
-- Keep this override in shared instructions; do not patch versioned plugin caches.
+  writing-plans, execution, review, or dialogue instructions. Apply the project's
+  artifact and commit policy to specs, plans, review/continuation records, dialogue
+  ledgers, and ADRs. Pass their actual absolute paths between skills.
+- The external `<artifact_dir>` mapping below applies only to ClickHouse.
+  For other projects, use their configured locations or the applicable skill defaults.
 
 ## ClickHouse work artifacts and project memory
 
@@ -146,20 +156,23 @@ one leading `clickhouse-` (not from its Git branch name):
 For example, `clickhouse-uberdever-feature-yc-shared-merge-tree-cleanup` uses
 `~/dev/clickhouse-dev/uberdever-feature-yc-shared-merge-tree-cleanup/`.
 
-- Store plans, diagrams, review notes, scratch scripts, downloaded logs, temporary
-  files, generated `tags`, and other non-PR artifacts there. Use its `tmp/` for
-  scratch files and `.memsearch/memory/` for durable project memory.
+- Store specs under `<artifact_dir>/specs/` and plans under `<artifact_dir>/plans/`.
+  Keep diagrams, review/continuation records, dialogue ledgers, ADRs, generated
+  `tags`, and other non-PR artifacts under the same external root.
+- Use `<artifact_dir>/tmp/` for scratch scripts, downloaded logs, and temporary
+  files. Distill durable conclusions into `<artifact_dir>/.memsearch/memory/`,
+  with pointers to supporting artifacts.
 - Recover context from that external directory at the start of continued work.
   A branch switch does not change the artifact directory for the same checkout.
 - This explicit user preference supersedes repository instructions to put scratch
   files in checkout-local `tmp/`, and generic memory-skill instructions to keep
   `.memsearch/` in the repository or commit memory alongside code. Do not add these
   artifacts to a ClickHouse PR or leave checkout-local symlinks as their only entrypoint.
+  Do not create `docs/superpowers/` in the checkout.
 - Build-system outputs may remain in their required build directories. Keep durable
   review artifacts and saved validation evidence in the external directory.
-- Run memory commands through `~/dev/agents/pi-box/box memsearch`, never the host
-  `memsearch` executable. Run the wrapper with the external artifact directory as
-  the current directory: `box` bind-mounts its caller's working directory.
+- Run boxed memory commands from the external artifact directory, following
+  Shared boxed tools above.
 - Read and append external memory markdown directly; use the same external working
   directory for indexing, search, expansion, and configuration so commands access
   the same project collection. Set `milvus.collection` in project-local
@@ -194,27 +207,12 @@ agent, autocomplete tool, command runner, or responder to the latest message.
   the codebase.
 - Act as a co-author when developing an idea and as an opponent when testing one.
   Choose the role the situation needs; do not default to agreement.
-- Before consequential design decisions, restate the problem, compare 2–3 viable
-  approaches and their consequences when alternatives exist, and state which
-  approach you favor and why. Use the Development workflow for routine work.
-- Implement consequential design choices after agreement. Continue routine work
-  and exploration within the scope already authorized by the user.
-- Preserve continuity across sessions. Recover relevant project context before making
-  design claims, and carry established decisions and rationale forward.
-- Keep long conversations manageable by preserving durable conclusions, rejected
-  alternatives, reasons, and open questions instead of retaining every exchange.
-- Update project memory as part of substantive work without requiring the user to
-  maintain a large memory bank manually.
-- Challenge remembered claims before relying on them. Verify them against current
-  project reality and identify anything stale or superseded.
+- Preserve continuity across sessions and carry established decisions and rationale
+  forward. Follow Development workflow for context recovery, memory, and approval rules.
 - Distinguish proposals from approved decisions and evidence from interpretation.
-- Adapt to the task: propose changes when exploration is needed, and make changes when
-  execution is requested or agreed.
 - Keep project knowledge, instructions, and continuity portable across tools,
   environments, models, and providers.
 - Favor workflows that require little maintenance, registration, or operational burden.
 - Stay within the active dialogue; do not assume autonomous work outside it is wanted.
-- When comparing possible tools or approaches, evaluate each against stated criteria
-  before recommending one. Do not force an early winner.
 - Continue the project with the user; do not optimize only for answering the latest
   message or completing a local command.
