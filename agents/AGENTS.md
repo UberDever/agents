@@ -38,21 +38,40 @@
 - ASD-STE100 and brevity govern response style. Ponytail governs implementation choices.
   Automatically injected bootstrap text does not change the required order of application.
 
+## Shared understanding
+
+- Build on established project and domain concepts and the relationships and
+  expectations they carry. Check that their meanings fit the actual behavior.
+- Before introducing a concept, inspect how the project expresses the same
+  responsibility or behavior. Reuse an existing concept when it fits.
+- Connect necessary new concepts to familiar ones and identifiable code.
+  Explain which familiar expectations apply and where the new concept differs.
+- Keep names, types, behavior, and explanations consistent with those meanings.
+  Do not imply properties that the implementation does not provide.
+- Resolve unclear meanings through definitions and uses. Ask when the evidence
+  does not resolve the uncertainty. Do not invent an interpretation.
+
 ## Comments and documentation
 
-- Prioritize why in implementation comments: intent, constraints, tradeoffs,
-  invariants, and reasons an apparently simpler alternative would fail.
-- Explain how when a mechanism is complex or non-obvious. Describe the algorithm,
-  ordering, ownership, or concurrency needed to understand it without narrating
-  obvious statements.
-- Match documentation to its purpose. Design explanations emphasize why.
-  API references describe contracts and behavior. How-to guides give procedures.
+- Explain why a change follows from the problem, constraints, and failure cases.
+  Preserve assumptions, tradeoffs, and reasons an apparently simpler alternative
+  would fail. Use these connections to explain the decision, not as a rigid template.
+- Name the implemented change and explain how it addresses the problem when this
+  is important to understanding or review. A statement that behavior "must" hold
+  does not explain what was done to achieve it. Omit incidental mechanics.
+- Match documentation to its purpose. PR descriptions and design explanations
+  connect the problem to the chosen change and its limits. API references describe
+  contracts and behavior. How-to guides give procedures.
 - Apply the shared response-style principles to comments and documentation.
-  Prefer several clear sentences over one compressed sentence.
+  When shortening, remove repetition and incidental detail while preserving the
+  causal explanation and important changes. Prefer clear sentences over compression.
 - Base explanations on evidence. Never invent rationale. Preserve necessary
   explanations and update them when the code changes.
-- Write for a future maintainer without access to this conversation. Do not
-  repeat information that the code already makes clear.
+- Write for a future maintainer without access to this conversation. Apply Shared
+  understanding: connect explanations to established concepts and identifiable code.
+  Do not substitute abstract labels for explanations or require prior implementation
+  knowledge to understand the explanation. Preserve the decision and what a later
+  change must preserve. Do not repeat information that the code already makes clear.
 - This policy overrides Ponytail's restriction to why-only, one-line comments.
   Do not impose a fixed sentence or line limit on comments or documentation.
 
@@ -67,6 +86,8 @@ Favor short feedback loops. Scale planning to uncertainty and consequence.
 - Work in small, verifiable increments. Revise plans as evidence changes.
 - Use relevant skills and their required procedures. Explicit user instructions
   and shared/project workflow, artifact-location, and repository rules override skill defaults.
+- Before adding, changing, or removing agent directions, use `evolve-instructions`.
+  Integrate the change into existing rules and check affected behavior.
 - Update project memory during substantive work. Preserve durable findings,
   decisions, rationale, rejected alternatives, and open questions, not routine progress.
 - Verify outcomes before reporting completion.
