@@ -3,7 +3,7 @@
 set -euo pipefail
 
 MYVM_LOGIN=uberdever
-MYVM_IP6=2a02:6b8:c02:900:0:fdb6:0:106
+MYVM_IP6=2a02:6b8:c0e:500:0:fdb6:0:55
 PROTOCOL=worktree-snapshot-v2
 
 usage() {

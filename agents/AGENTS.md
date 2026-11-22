@@ -168,6 +168,16 @@ generic style guidance.
 - The external `<artifact_dir>` mapping below applies only to ClickHouse.
   For other projects, use their configured locations or the applicable skill defaults.
 
+## ClickHouse worktrees
+
+- Create new ClickHouse worktrees directly under `~/dev`, alongside `~/dev/clickhouse`.
+- Derive the directory name from the branch name: replace every `/` with `-`
+  and prepend `clickhouse-`. For branch `uberdever/feature/drop-detached-v2`, use
+  `~/dev/clickhouse-uberdever-feature-drop-detached-v2`.
+- This location and naming rule override harness and skill defaults, including
+  repository-local `.worktrees/` and `~/.codex/worktrees/`. Use a creation mechanism
+  that honors the required path.
+
 ## ClickHouse work artifacts and project memory
 
 User preference: keep work artifacts outside ClickHouse repositories and PRs.

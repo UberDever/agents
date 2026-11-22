@@ -3,6 +3,11 @@
 Status: accepted
 Date: 2026-09-02
 
+Naming amendment (2026-11-16): Task worktree directory names derive from branch
+names. Follow shared `agents/AGENTS.md`, under ClickHouse worktrees, for the
+canonical naming and placement rule. This supersedes the separately chosen task
+names implied below; sync still maps each local basename to its VM workspace.
+
 ## Context
 
 Replace fixed independent `clickhouse2`, `clickhouse3`, and `clickhouse4` clones

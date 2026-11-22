@@ -186,6 +186,8 @@ Subagent workflows need the harness's actual agent tools. Enable Codex's
 from the current session. Installing a skill does not grant tool capabilities or
 override harness restrictions.
 
+Follow shared `AGENTS.md`, under ClickHouse worktrees, for branch-derived directory
+names and placement under `~/dev`. These rules override plugin placement defaults.
 Keep the existing ClickHouse artifact routing: specs, plans, scratch files, and
 durable memory belong under the checkout's external artifact directory. Keep
 MemSearch and tatr on the approved boxed execution route. Plugin installation

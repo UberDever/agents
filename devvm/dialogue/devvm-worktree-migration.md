@@ -1,5 +1,12 @@
 # Devvm worktree migration — dialogue ledger
 
+## Naming amendment (2026-11-16)
+
+- [confirmed, user] Derive task worktree directory names from branch names.
+  Follow shared `agents/AGENTS.md`, under ClickHouse worktrees. This supersedes
+  the earlier naming guidance wherever it implies a separately chosen task name.
+  The task workspace lifecycle and mapping by checkout basename remain unchanged.
+
 ## Framing
 
 - [fact, user] Replace the current independent local `clickhouse`, `clickhouse2`,

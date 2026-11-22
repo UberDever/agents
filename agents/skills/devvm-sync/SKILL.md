@@ -13,14 +13,32 @@ Use the canonical script from the local repository root:
 ~/dev/agents/devvm/devvm_sync.sh
 ```
 
+## VM Paths
+
+On `uberdever-devvm-2`, the home directory is `/home/uberdever`.
+The VM symlink `/home/uberdever/dev` points to `/mnt/devssd/`.
+Thus `~/dev/clickhouse` on the VM resolves to `/mnt/devssd/clickhouse`.
+
+Set the VM root before using this workflow:
+
+```bash
+export DEVVM_REMOTE_ROOT=/mnt/devssd
+```
+
+The script defaults to the old `/mnt/devssd/dev` root without this override.
+Use absolute VM paths in local exports. Local shells expand `~` before SSH runs.
+
 For ClickHouse:
 
 ```bash
-export REMOTE_DIR=/mnt/devssd/dev/clickhouse
+export REMOTE_DIR=/mnt/devssd/clickhouse
 ```
 
-For a disposable task worktree such as `~/dev/clickhouse-<task>`, do not set
-`REMOTE_DIR`: the local basename maps to the same basename on the VM.
+For a disposable task worktree, follow the branch-derived naming rule in shared
+`AGENTS.md`, under ClickHouse worktrees. For example, branch
+`uberdever/feature/drop-detached-v2` uses
+`~/dev/clickhouse-uberdever-feature-drop-detached-v2`. Do not set `REMOTE_DIR`:
+the local basename maps to the same basename on the VM.
 
 `sync` is explicit. **`run` never syncs.**
 
@@ -35,7 +53,8 @@ devvm_sync.sh reset [remote-dir]
 Normal handoff:
 
 ```bash
-export REMOTE_DIR=/mnt/devssd/dev/clickhouse
+export DEVVM_REMOTE_ROOT=/mnt/devssd
+export REMOTE_DIR=/mnt/devssd/clickhouse
 ~/dev/agents/devvm/devvm_sync.sh sync
 ~/dev/agents/devvm/devvm_sync.sh run -- \
   python3 -m ci.praktika run "Build (amd_binary)" --param build
@@ -63,12 +82,12 @@ python3 -m ci.praktika run "Build (amd_binary)" --param build
 # job; --test selects an integration test and --path supplies the built binary.
 python3 -m ci.praktika run "integration" \
   --test tests/integration/test_delete_on_cluster_inactive_replica/test.py \
-  --path /mnt/devssd/dev/clickhouse/ci/tmp/build/programs/clickhouse
+  --path /mnt/devssd/clickhouse/ci/tmp/build/programs/clickhouse
 
 # Current stateless parameterized job.
 python -m ci.praktika run "Stateless tests (amd_debug, parallel)" \
   --test 00754_alter_modify_order_by_replicated_zookeeper_long \
-  --path /mnt/devssd/dev/clickhouse/ci/tmp/build/programs/
+  --path /mnt/devssd/clickhouse/ci/tmp/build/programs/
 ```
 
 Run them through devvm without implicit sync, for example:
@@ -83,7 +102,7 @@ branches, use the legacy parameterized job name (the `1/5` batch is intentional)
 
 ```bash
 python -m ci.praktika run "Integration tests (amd_binary, 1/5)" \
-  --path /mnt/devssd/dev/clickhouse/ci/tmp/build/programs/clickhouse
+  --path /mnt/devssd/clickhouse/ci/tmp/build/programs/clickhouse
 ```
 
 `Integration tests (amd_binary, 1/5)` was not found on current master, so use
@@ -127,7 +146,7 @@ Each workspace retains independent:
 - submodule worktrees and metadata;
 - build caches and devvm state.
 
-Thus multiple `clickhouse-<task>` worktrees can sync independently.
+Thus multiple worktrees with branch-derived directory names can sync independently.
 Do not sync a workspace while a build in that same workspace is running.
 
 Separate-workspace sync and build are isolated. Parallel builds still compete
@@ -148,7 +167,7 @@ sync removes only that broken VM module/cache and reinitializes it normally.
 For migration from an older sync protocol, or a broken VM checkout:
 
 ```bash
-export REMOTE_DIR=/mnt/devssd/dev/clickhouse
+export REMOTE_DIR=/mnt/devssd/clickhouse
 ~/dev/agents/devvm/devvm_sync.sh reset
 ~/dev/agents/devvm/devvm_sync.sh sync
 ```
@@ -172,13 +191,14 @@ cache paths. Use `reset` to discard those caches too.
 
 ## Managed VM `dev` tmux Session
 
-The VM's shared `dev` tmux session maps windows to workspaces:
+Expected workspace paths for the VM's shared `dev` tmux session:
+Inspect each pane before relying on this mapping.
 
 ```text
-dev:0  /mnt/devssd/dev/clickhouse
-dev:1  /mnt/devssd/dev/clickhouse2
-dev:2  /mnt/devssd/dev/clickhouse3
-dev:3  /mnt/devssd/dev/clickhouse4
+dev:0  /mnt/devssd/clickhouse
+dev:1  /mnt/devssd/clickhouse2
+dev:2  /mnt/devssd/clickhouse3
+dev:3  /mnt/devssd/clickhouse4
 ```
 
 When explicitly asked to control one, inspect it non-interactively first:
@@ -204,7 +224,7 @@ its output to `/tmp`; use the requested start stage (for a resumed build,
 
 ```bash
 tmux new-session -d -s clickhouse-amd-build \
-  'cd /mnt/devssd/dev/clickhouse && set -o pipefail && \
+  'cd /mnt/devssd/clickhouse && set -o pipefail && \
    python3 -m ci.praktika run "Build (amd_binary)" --param build 2>&1 | \
    tee /tmp/clickhouse-amd-binary-build.log; \
    status=${PIPESTATUS[0]}; echo BUILD_EXIT=$status; exec bash'
