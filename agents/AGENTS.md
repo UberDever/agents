@@ -88,8 +88,6 @@ Favor short feedback loops. Scale planning to uncertainty and consequence.
   and shared/project workflow, artifact-location, and repository rules override skill defaults.
 - Before adding, changing, or removing agent directions, use `evolve-instructions`.
   Integrate the change into existing rules and check affected behavior.
-- Update project memory during substantive work. Preserve durable findings,
-  decisions, rationale, rejected alternatives, and open questions, not routine progress.
 - Verify outcomes before reporting completion.
 
 These are explicit overrides of skill defaults, including Superpowers:
@@ -147,11 +145,11 @@ generic style guidance.
 ## Shared boxed tools
 
 - All host agents use `~/dev/agents/pi-box/box <tool> <args>` for user-approved
-  boxed tools. MemSearch and tatr are approved for this workflow. Prefer the box
+  boxed tools. tatr is approved for this workflow. Prefer the box
   over host installations; inside the box, run the tool directly, without nesting
   Docker. Existing task-specific execution rules (such as devvm) still apply.
 - Run the wrapper from the directory the tool must read/write: the project root
-  for tatr, the selected memory root for MemSearch. The wrapper mounts that
+  for tatr. The wrapper mounts that
   directory and preserves its path; unrelated host directories are not available.
 - Check tool availability inside the box. If missing, consult the user for source,
   version, and installation instructions before changing the image or installing
@@ -178,7 +176,7 @@ generic style guidance.
   repository-local `.worktrees/` and `~/.codex/worktrees/`. Use a creation mechanism
   that honors the required path.
 
-## ClickHouse work artifacts and project memory
+## ClickHouse work artifacts
 
 User preference: keep work artifacts outside ClickHouse repositories and PRs.
 For each checkout, derive the directory from its filesystem basename, stripping
@@ -190,39 +188,34 @@ For example, `clickhouse-uberdever-feature-yc-shared-merge-tree-cleanup` uses
 - Store specs under `<artifact_dir>/specs/` and plans under `<artifact_dir>/plans/`.
   Keep diagrams, review/continuation records, dialogue ledgers, ADRs, generated
   `tags`, and other non-PR artifacts under the same external root.
-- Use `<artifact_dir>/tmp/` for scratch scripts, downloaded logs, and temporary
-  files. Distill durable conclusions into `<artifact_dir>/.memsearch/memory/`,
-  with pointers to supporting artifacts.
+- Keep all memory-related files under `<artifact_dir>/`, including notes, indexes,
+  and configuration. This rule specifies their location, not a memory tool or workflow.
+- Use `<artifact_dir>/tmp/` for throwaway code, scratch scripts, downloaded logs,
+  and temporary files. Keep work documents under `<artifact_dir>/` as well.
 - Recover context from that external directory at the start of continued work.
   A branch switch does not change the artifact directory for the same checkout.
-- This explicit user preference supersedes repository instructions to put scratch
-  files in checkout-local `tmp/`, and generic memory-skill instructions to keep
-  `.memsearch/` in the repository or commit memory alongside code. Do not add these
-  artifacts to a ClickHouse PR or leave checkout-local symlinks as their only entrypoint.
+- Read relevant existing notes and supporting artifacts before relying on earlier decisions.
+  Verify their claims against current sources.
+- At the end of substantive ClickHouse work, record durable conclusions in
+  `<artifact_dir>/.memsearch/memory/`, following the existing dated-note format.
+  Preserve attribution, rationale, rejected alternatives, evidence, and open questions.
+  Mark superseded conclusions with references to their replacements.
+- Preserve existing memory configuration and project collections under the external root.
+  If no index is configured, search the notes directly instead of initializing one.
+- These location rules override repository and skill defaults for work artifacts,
+  including checkout-local `tmp/` and `docs/superpowers/`.
+  Do not add these artifacts to a ClickHouse PR.
+  Do not use checkout-local symlinks as their only entrypoint.
   Do not create `docs/superpowers/` in the checkout.
 - Build-system outputs may remain in their required build directories. Keep durable
   review artifacts and saved validation evidence in the external directory.
-- Run boxed memory commands from the external artifact directory, following
-  Shared boxed tools above.
-- Read and append external memory markdown directly; use the same external working
-  directory for indexing, search, expansion, and configuration so commands access
-  the same project collection. Set `milvus.collection` in project-local
-  `.memsearch.toml` to a name derived from the artifact directory (prefix
-  `clickhouse_`, replace punctuation with `_`); the boxed default collection can
-  contain other projects. Do not change or reset the shared default collection.
-  Follow the memory skill's provenance rules.
 
 Example (derive from the checkout root before changing directories):
 
 ```bash
 worktree_name="$(basename "$(git rev-parse --show-toplevel)")"
 artifact_dir="$HOME/dev/clickhouse-dev/${worktree_name#clickhouse-}"
-mkdir -p "$artifact_dir/tmp" "$artifact_dir/.memsearch/memory"
-cd "$artifact_dir"
-artifact_collection="clickhouse_$(printf '%s' "${worktree_name#clickhouse-}" | tr -c '[:alnum:]_' '_')"
-~/dev/agents/pi-box/box memsearch config set --project milvus.collection "$artifact_collection"
-~/dev/agents/pi-box/box memsearch index .memsearch/memory/
-~/dev/agents/pi-box/box memsearch search "part retirement GC watermark" --top-k 5
+mkdir -p "$artifact_dir/tmp" "$artifact_dir/specs" "$artifact_dir/plans"
 ```
 
 ## Design-partner charter
@@ -239,7 +232,7 @@ agent, autocomplete tool, command runner, or responder to the latest message.
 - Act as a co-author when developing an idea and as an opponent when testing one.
   Choose the role the situation needs; do not default to agreement.
 - Preserve continuity across sessions and carry established decisions and rationale
-  forward. Follow Development workflow for context recovery, memory, and approval rules.
+  forward. Follow Development workflow for context recovery and approval rules.
 - Distinguish proposals from approved decisions and evidence from interpretation.
 - Keep project knowledge, instructions, and continuity portable across tools,
   environments, models, and providers.

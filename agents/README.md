@@ -174,7 +174,13 @@ plans; small work proceeds in verifiable increments without mandatory documents.
 Prefer namespaced plugin debugging and verification skills when available. The
 local copies remain fallback skills for environments without Superpowers,
 including the current boxed Pi setup. Do not run both copies for the same gate.
-Language, project, memory, and boxed-tool skills remain applicable.
+Language, project, and boxed-tool skills remain applicable.
+
+The `memory` skill follows each project's existing memory routine. Project
+instructions define authoritative records, formats, write conditions, and storage.
+The skill does not establish a parallel dated-note store or require MemSearch setup.
+For ClickHouse, the shared instructions define the external checkout-specific
+routine. Vetochka's local instructions instead select its development log and rotations.
 
 Codex's packaged plugin currently has no startup hook, so shared `AGENTS.md`
 explicitly requests its `using-superpowers` bootstrap. Claude's plugin injects
@@ -190,7 +196,7 @@ Follow shared `AGENTS.md`, under ClickHouse worktrees, for branch-derived direct
 names and placement under `~/dev`. These rules override plugin placement defaults.
 Keep the existing ClickHouse artifact routing: specs, plans, scratch files, and
 durable memory belong under the checkout's external artifact directory. Keep
-MemSearch and tatr on the approved boxed execution route. Plugin installation
+user-approved tools on the boxed execution route. Plugin installation
 does not change these policies.
 
 ## Verify in fresh sessions

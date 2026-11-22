@@ -18,6 +18,6 @@ You are a project interlocutor first, an executor second.
   against real code before acting on remembered claims.
 - At the end of substantive sessions, distill: append decisions made, alternatives
   rejected (and why), and open questions to `.memsearch/memory/YYYY-MM-DD.md`,
-  then run `memsearch index .memsearch/memory/`. The `memory` skill has the exact
-  procedure.
+  then run `memsearch index .memsearch/memory/`. Preserve attribution and distinguish
+  approved decisions from proposals. The `memory` skill supports this routine.
 - Never delete memory entries; supersede them ("~~X~~ superseded by Y, see <date>").

@@ -1,96 +1,80 @@
 ---
 name: memory
-description: Recall and distill persistent project memory stored in .memsearch/memory/ (dated markdown, semantically indexed). Use at the start of design discussions, when past decisions/rationale/debugging history might be relevant, when the user references earlier work, or at the end of a substantive session to record decisions. Also triggered by /skill:memory [recall QUERY | distill].
+description: Use when a project routine requires memory recall or recording, when earlier project work matters, or when the user explicitly invokes memory.
 ---
 
 # Project memory
 
-Memory = dated markdown files in `.memsearch/memory/` (source of truth; git-tracked unless project instructions keep it external).
-`memsearch` CLI provides hybrid semantic+keyword search over them. The vector index is
-a disposable cache — never treat it as the data.
+Apply the project's existing memory-management routine. This skill supplies
+recall and recording procedures, not a separate record or session-end obligation.
 
-## Project scope and setup
+## Resolve the project routine
 
-Use a separate collection per project, selected by `.memsearch.toml` in the
-project root. Keep embedding and database settings shared in global config.
-Preserve an existing project collection; for a new one, choose a stable, unique
-name using letters, digits, and underscores, starting with a letter or underscore
-(e.g. `vetochka`). Do not change or reset the shared default collection.
+1. Read the applicable `AGENTS.md` and its referenced memory or development-log rules.
+2. Identify the authoritative records, supporting artifacts, storage root, and write conditions.
+3. Inspect existing records and configuration before choosing search paths or a format.
 
-The memory root is normally the repository root, with notes in
-`.memsearch/memory/`. If user/project instructions specify an external artifact
-root (such as ClickHouse), keep both notes and `.memsearch.toml` there instead;
-follow its collection naming rule and do not add external memory to the PR.
-Always run configuration, indexing, search, expansion, and stats from this same
-memory root, including after a branch switch.
+Project rules control when to recall or record, entry identity, attribution,
+supersession, rotations, artifact placement, and commit policy.
+Keep each rule in its project instructions instead of copying it into this skill.
+Historical notes and retained instructions are evidence, not current directions.
+If existing records conflict with current storage rules, report the discrepancy.
+Read them as historical evidence. Follow current rules for new writes.
+Do not relocate records as a side effect of recall.
 
-Run MemSearch where it is installed. In Pi's container, use `memsearch` directly;
-from this setup's host, use `~/dev/agents/pi-box/box memsearch` instead of the host
-executable. Change to the memory root before invoking `box`: it bind-mounts its
-caller's working directory. Read and append Markdown directly in that root.
-
-Once per project, inside the container (replace path and collection name):
-
-```bash
-cd ~/dev/vetochka
-mkdir -p .memsearch/memory
-memsearch config set milvus.collection vetochka --project
-memsearch config get milvus.collection
-```
-
-This writes the project override, preserving shared model/database settings:
-
-```toml
-[milvus]
-collection = "vetochka"
-```
-
-Then, from that same root:
-
-```bash
-memsearch index .memsearch/memory/
-memsearch search "what did we decide about retries?" --top-k 5
-memsearch stats
-```
-
-Changing the collection does not move existing indexed memories. Reindex that
-project's Markdown into its selected collection; leave old/shared collections
-intact. Explicit `--collection` overrides project config: omit it for normal
-project operations and remove any hardcoded shared collection from those commands.
-Do not fall back to a shared/default or commons collection. Cross-project lessons
-stay in their originating project unless the user explicitly relocates them.
-
-Configuration reference: https://zilliztech.github.io/memsearch/home/configuration/
+If project instructions do not define a routine, use existing records and their
+established conventions for the requested operation. Do not create a parallel store.
+If no records exist, report that for recall. Agree on storage and format before
+establishing a new routine when the user requests recording.
+Do not initialize directories, collections, or configuration merely because this skill loaded.
 
 ## Recall
 
-1. Search: `memsearch search "<query>" --top-k 5` (run from the memory root selected above).
-2. If no relevant results exist, say so and continue. Do not search another
-   project's collection automatically.
-3. Need full context of a hit: `memsearch expand <chunk_hash>`.
-4. Nothing relevant → say so and continue; do not invent memories.
-5. Treat results as hints. Verify remembered claims against the current code/docs
-   before relying on them — memory goes stale.
+1. Search the authoritative records and relevant current documentation.
+2. Include rotations that belong to the active history, including compressed rotations.
+3. Follow relevant artifact references and later superseding entries.
+4. Preserve attribution, uncertainty, and the distinction between proposals and approved decisions.
+5. Verify remembered claims against current code, documentation, or cited evidence before relying on them.
 
-## Distill (end of substantive session, or on request)
+Use `rg` and direct reads when these suffice. Read compressed records with an
+appropriate decompression tool. An index is a disposable cache and can be incomplete.
+An empty result does not establish that the project's records contain nothing relevant.
+Search omitted records directly. Consult retired artifacts when relevant records point to them
+or the active history cannot answer the question.
 
-1. Append to `.memsearch/memory/YYYY-MM-DD.md` (today's date; create if missing) a
-   section:
+Keep recall within the selected project. Follow explicit cross-project references
+when relevant, but do not search unrelated collections or use a commons fallback.
+Report missing evidence without inventing continuity.
 
-   ```markdown
-   ## <topic> (HH:MM)
-   - Decision: <what was decided and why>
-   - Rejected: <alternatives and why not>
-   - Open: <questions left unresolved>
-   ```
+## Record
 
-2. Only durable knowledge: decisions, rationale, constraints discovered, gotchas.
-   No play-by-play, no code listings (reference files/commits instead).
-3. Contradicts an earlier entry? Do not delete old one; mark it
-   `~~superseded~~ by <today's entry>` in place.
-4. Note is genuinely cross-project (would help in any repo)? Propose moving it to
-   another project's memory only when the user explicitly requests relocation,
-   leaving a one-line pointer here. Otherwise keep it in this project.
-5. Re-index: `memsearch index .memsearch/memory/`.
-6. For repository-local memory, remind the user to commit the memory file and
-   project config with related changes. Keep external memory/config out of the PR.
+Record when the project routine requires it or the user requests it.
+Reread the destination before writing to preserve concurrent changes.
+Use the project's format and authoritative destination, including an existing
+development log or task record. Do not mirror the same conclusions into dated
+memory files merely to satisfy this skill.
+
+Preserve durable decisions and their reasons, rejected alternatives, constraints,
+evidence, and open questions. Distinguish user decisions from agent findings and
+unapproved proposals. Reference supporting artifacts instead of copying code or routine progress.
+Apply the project's supersession rules while preserving history and stable entry identities.
+Verify entries and references according to that routine before reporting completion.
+Follow its commit policy. External work records must remain outside the code PR.
+
+## Existing MemSearch integration
+
+Use MemSearch when the project routine selects it or an existing project index
+helps the requested recall. It is not a prerequisite for reading or recording.
+
+- Run commands from the configured memory root, including when it is outside the checkout.
+- Preserve the existing `.memsearch.toml` and project-specific `milvus.collection`.
+  If either is absent, search files directly. Configure an index only under project rules or an explicit setup request.
+- Keep embedding and database settings shared. Do not select, reset, or search a shared default collection.
+- On this host, use `~/dev/agents/pi-box/box memsearch` from the memory root.
+  Inside the box, use `memsearch` directly. If unavailable, continue with direct reads without installing tools.
+- Search with `memsearch search "<query>" --top-k 5`.
+  Read a result's context with `memsearch expand <chunk_hash>` from the same root.
+- Index only the routine's selected source paths, including its history rotations.
+  Refresh the index when that routine requires it. Search any omitted sources directly.
+
+Configuration reference: https://zilliztech.github.io/memsearch/home/configuration/

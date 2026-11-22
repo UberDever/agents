@@ -70,7 +70,7 @@ What it does — manual equivalent:
 2. Appends `templates/AGENTS-charter.md` to `<project>/AGENTS.md` (creates if absent;
    idempotent — skips if marker present).
 3. Copies `templates/skills/memory/` → `<project>/.agents/skills/memory/` — the memory
-   discipline skill (recall at task start, distill at task end). `.agents/skills/` is
+   skill that follows the project's memory discipline. `.agents/skills/` is
    the Agent Skills standard location: Pi, Codex, Claude Code (via symlink/settings)
    all read it.
 4. Runs `memsearch index <project>/.memsearch/memory/` if seed files exist.
