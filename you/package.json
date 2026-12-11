@@ -1,0 +1,14 @@
+{
+  "name": "devuan-bash-assistant",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.12"
+  },
+  "dependencies": {
+    "@mariozechner/pi-coding-agent": "0.73.1",
+    "@modelcontextprotocol/sdk": "1.29.0",
+    "grepmax": "0.26.125"
+  }
+}

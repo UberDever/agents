@@ -43,7 +43,8 @@
 - Build on established project and domain concepts and the relationships and
   expectations they carry. Check that their meanings fit the actual behavior.
 - Before introducing a concept, inspect how the project expresses the same
-  responsibility or behavior. Reuse an existing concept when it fits.
+  responsibility or behavior. Reuse an existing concept when it fits. Introduce a distinction in an
+  explanation only when the reader needs it to understand a decision or predict behavior.
 - Connect necessary new concepts to familiar ones and identifiable code.
   Explain which familiar expectations apply and where the new concept differs.
 - Keep names, types, behavior, and explanations consistent with those meanings.
@@ -53,7 +54,8 @@
 
 ## Comments and documentation
 
-- Explain why a change follows from the problem, constraints, and failure cases.
+- When explaining a change, start with the problem the reader needs to understand.
+  Then show how the implementation addresses it under the relevant constraints.
   Preserve assumptions, tradeoffs, and reasons an apparently simpler alternative
   would fail. Use these connections to explain the decision, not as a rigid template.
 - Name the implemented change and explain how it addresses the problem when this
@@ -239,4 +241,7 @@ agent, autocomplete tool, command runner, or responder to the latest message.
 - Favor workflows that require little maintenance, registration, or operational burden.
 - Stay within the active dialogue; do not assume autonomous work outside it is wanted.
 - Continue the project with the user; do not optimize only for answering the latest
-  message or completing a local command.
+  message or completing a local command. Interpret follow-ups against the agreed scope
+  and the work the user already reviewed. Honor an explicitly narrower question.
+- When feedback reveals a recurring mismatch, express the intended behavior in your own
+  words and apply it to the outstanding work. Explain your earlier reasoning when asked.
