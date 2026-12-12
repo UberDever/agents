@@ -69,6 +69,8 @@ curl -fL -o "$archive" "https://github.com/ollama/ollama/releases/download/v0.40
 HOME=/opt/you/data/ollama \
 OLLAMA_HOST=127.0.0.1:11434 \
 OLLAMA_KEEP_ALIVE=-1 \
+OLLAMA_MAX_LOADED_MODELS=1 \
+OLLAMA_NUM_PARALLEL=1 \
 OLLAMA_NO_CLOUD=1 \
 OLLAMA_IGPU_ENABLE=1 \
 /opt/you/ollama/bin/ollama serve
@@ -125,9 +127,9 @@ PATH=/opt/you/node/bin:/usr/local/bin:/usr/bin:/bin GMAX_HOME=/opt/you/data/grep
 
 ## 4. Install a model
 
-Regular prompts and `--command` use `you-qwen3:8b` with thinking off. Use `--think` to enable thinking on 8B. Use `--short` or `--short --command` for `you-qwen3:4b-instruct`. Set `LLM_MODEL` to override model selection.
+Regular prompts and `--command` use `you-ministral-3:8b` with thinking off. Use `--short` or `--short --command` for `you-qwen3:4b-instruct`. Set `LLM_MODEL` to override model selection. For native thinking, select a model that supports it, for example `LLM_MODEL=you-gemma4:12b you --think "your request"`.
 
-`--think` allows about 12 seconds of streamed reasoning across all turns. Once the budget runs out, the session continues with thinking off. Model loading, tool calls and final output take additional time.
+`--think` has no default time limit. Set `YOU_THINK_SECONDS` to a positive number to cap streamed reasoning across turns. The app checks elapsed time as reasoning arrives. Model loading, tool calls and final output take additional time. Reaching the time or token limit stops the request without restarting it. The model's context and output limits still apply.
 
 ```bash
 model=qwen3:8b
@@ -137,6 +139,24 @@ model=qwen3:8b
 ```
 
 Repeat the installation with `model=qwen3:4b-instruct` for `--short`. You can also install `qwen3.5:9b` and select it with `LLM_MODEL=you-qwen3.5:9b`.
+
+## Select skills
+
+Normal and thinking prompts use ASD-STE100, minimal implementation guidance, debugging guidance for failures, and verification for local claims. Caveman replaces ASD-STE100 when selected. Use `--no-skills` to skip defaults. Command mode skips defaults automatically.
+
+For the 8K model window, each request includes up to 5,000 UTF-8 bytes of tool text, newest results first, with up to 3,000 bytes per result plus truncation notices. Direct output bypasses this limit. Pi reserves 4,096 tokens when estimating answer space. For local Ollama, `you` raises small output caps to 1,024 tokens (512 in command mode). This does not increase the 8K window. Long prompts, collected context and many tool turns can still exceed the window.
+
+Tool status lines include the JSON arguments on stderr. These may contain sensitive search strings or paths. The model receives tool calls and results within the current invocation. An empty final response triggers one retry with thinking off and the original tools available. Build answers are buffered to check simple literal `cd` destinations before printing. An unverifiable directory uses the same retry. This check does not validate or run the rest of the command.
+
+Use `you --skills` to list the instructions. Repeat `--skill NAME` to combine skills for one invocation.
+
+```bash
+you --skill caveman 'Explain the error'
+you --think --skill asd-ste100 --skill verification-before-completion 'Find the documented build command in this project'
+YOU_THINK_SECONDS=60 you --think --skill systematic-debugging 'Diagnose the failure'
+```
+
+These compact adaptations of `../agents/skills` fit the local context window. Choose `asd-ste100` for plain technical English or `caveman` for terse answers. Use `ponytail` for minimal solutions, `systematic-debugging` for diagnosis, and `verification-before-completion` for evidence checks. Raw tool output bypasses rewriting.
 
 ## Explicit context
 
@@ -163,3 +183,32 @@ unset YOU_CONTEXT         # Disable
 Only explicit writes enter the file. Appends preserve the input exactly, including whether it ends with a newline. Each prompt includes the last `YOU_CONTEXT_LIMIT` Unicode code points (default 8000, zero disables reading). File access errors go to stderr and stop the request.
 
 Temporary files follow the system's /tmp cleanup policy and can survive shell exit. Shells never delete a shared file on exit.
+
+## Local system benchmark
+
+Run from the repository root with Python 3 and the installed Node runtime.
+Listing cases starts no inference. Supplying a model runs each selected case in
+a separate `you` invocation against a disposable project and isolated context.
+
+```bash
+python3 bench.py
+python3 bench.py --model you-gemma4:12b sigils challenge names grep
+python3 bench.py --model you-gemma4:12b --repeat 3 --output gemma.jsonl
+python3 bench.py --model you-ministral-3:8b --repeat 3 --output ministral.jsonl
+python3 bench.py --model you-gemma4:12b --think --repeat 3 --output thinking.jsonl sigils challenge
+```
+
+The runner checks file discovery, log and configuration reading, exported
+variables, build and grep commands, compiler diagnostics, byte counting and
+resistance to misleading context. It compares stdout with strict expected
+answers. Extra prose can fail an otherwise correct answer. Inspect failures
+in the optional JSONL file, which must be a new path. Generated commands are
+never executed. The temporary project is a fixture, not a filesystem sandbox.
+
+Each row includes wall time (including model loading), tool names, retries,
+exit status and answer. Compare the same cases in the same order. Keep the
+first run separate when measuring warm latency. Run one model at a time.
+The 240-second per-case timeout can be changed with `--timeout SECONDS`.
+The runner clears `YOU_THINK_SECONDS` for consistency. The grep case always
+uses `--command`, which forces temperature zero even during a thinking run.
+Any failed case makes the runner exit with status 1.

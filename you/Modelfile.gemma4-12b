@@ -1,0 +1,11 @@
+FROM gemma4:12b
+
+# Match the context window used by the local Pi assistant.
+PARAMETER num_ctx 8192
+
+# Leave headroom for the desktop on the shared Radeon 780M.
+PARAMETER num_gpu 24
+
+PARAMETER temperature 0.2
+PARAMETER top_k 40
+PARAMETER top_p 0.9
