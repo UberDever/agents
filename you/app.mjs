@@ -1,6 +1,6 @@
 // Pi owns the model/tool loop. Subscribe to the decoded provider stream directly.
 import { spawn, spawnSync } from "node:child_process";
-import { open } from "node:fs/promises";
+import { open, opendir } from "node:fs/promises";
 import { dirname } from "node:path";
 import { exit } from "node:process";
 import { createInterface } from "node:readline";
@@ -73,15 +73,11 @@ During a prompt, type a correction in the terminal and press Enter to steer the 
 `
 
 const INSTRUCTIONS = [
-    'Your final text is stdout of a Unix command, often captured in a shell variable.',
-    'For a value, number, directory or path, print just the literal value. No label, quotes, backticks or sentence.',
-    'Keep reasoning brief. Solve the request once, then finish.',
-    'For Bash source, return the requested definition directly. Start with the code itself.',
-    'Use getenv to look up the current value of an exported variable. Pass its name without the dollar sign.',
-    'Pass literal filenames such as ~/.bashrc directly to read_file. Set from_env=true only when an exported variable holds the filename, and pass its bare variable name.',
-    'Use semantic_search to find where or how something is implemented. When asked to search specific indexed folders, pass one project/folder per call in indexed_folders.',
-    'Use tools when needed. For generated code that references a variable, leave the variable reference in the code.',
-    'Current working directory: ' + JSON.stringify(process.cwd()),
+    'Return command-ready output. Print requested values literally and code directly. Keep reasoning brief.',
+    'Use the supplied conversation context to resolve follow-ups.',
+    'Use the directory listing for file presence and read_file for contents. Use semantic_search only to locate implementations. Search misses cannot establish file absence.',
+    'Use getenv for exported values. For filenames held in exported variables, pass the bare variable name to read_file with from_env=true. Preserve variable references in generated code.',
+    'If a lookup fails, use another relevant source or state what could not be verified.',
 ].join('\n');
 
 let args = process.argv;
@@ -175,13 +171,25 @@ modelRuntime.registerProvider('local', {
     }],
 });
 
+const directoryEntries = [];
+try {
+    const directory = await opendir(process.cwd());
+    for await (const entry of directory) {
+        directoryEntries.push(entry.name);
+        if (directoryEntries.length === 40) break;
+    }
+} catch (error) {
+    if (error.code !== 'EACCES' && error.code !== 'EPERM') throw error;
+}
+const projectContext = JSON.stringify({ cwd: process.cwd(), sampleEntries: directoryEntries });
+
 const resourceLoader = {
     getExtensions: () => ({ extensions: [], errors: [], runtime: createExtensionRuntime() }),
     getAgentsFiles: () => ({ agentsFiles: [] }),
     getSkills: () => ({ skills: [], diagnostics: [] }),
     getPrompts: () => ({ prompts: [], diagnostics: [] }),
     getThemes: () => ({ themes: [], diagnostics: [] }),
-    getSystemPrompt: () => INSTRUCTIONS,
+    getSystemPrompt: () => INSTRUCTIONS + '\nWorking directory: ' + projectContext,
     getSystemPromptSource: () => undefined,
     getAppendSystemPrompt: () => [],
     getAppendSystemPromptSources: () => [],
@@ -215,7 +223,7 @@ const readFile = {
         ...reader.parameters,
         properties: {
             ...reader.parameters.properties,
-            from_env: { type: 'boolean', description: 'Set only when path is a bare environment variable name such as CONFIG_FILE. Omit for literal filenames.' },
+            from_env: { type: 'boolean', description: 'Set for a bare environment variable name. Omit for literal filenames.' },
         },
     },
     execute(id, { path, from_env, ...options }, ...context) {
@@ -231,22 +239,24 @@ const readFile = {
 const semanticSearch = {
     name: 'semantic_search',
     label: 'semantic_search',
-    description: 'Search code by meaning. Omit indexed_folders to search all indexed projects. Returns up to three matches with absolute paths and code excerpts.',
+    description: 'Search code by meaning in the current project by default. Returns up to three matches with absolute paths and code excerpts.',
     parameters: {
         type: 'object',
         properties: {
             query: { type: 'string', minLength: 1 },
             indexed_folders: {
                 type: 'string', pattern: '^[^/,\\s][^/,]*(/[^/,]+)*/?$',
-                description: 'One registered project name with an optional subdirectory, e.g. clickhouse/src.',
+                description: 'Omit or use "." for the current project. Use project[/subdirectory] for a named target, or "*" for an explicitly global search.',
             },
         },
         required: ['query'],
         additionalProperties: false,
     },
     async execute(_id, { query, indexed_folders }, signal) {
-        let scope = { scope: 'all' };
-        if (indexed_folders !== undefined) {
+        let scope = {};
+        if (indexed_folders === '*') {
+            scope = { scope: 'all' };
+        } else if (indexed_folders !== undefined && indexed_folders !== '.') {
             const [root, ...parts] = indexed_folders.split('/');
             scope = { root, path: parts.join('/') || '.' };
         }
@@ -322,7 +332,6 @@ async function run() {
     });
     let emitted = false;
     let inThinking = false;
-    let failedTool;
     session.subscribe(event => {
         const delta = event.assistantMessageEvent;
         if (enable_think && delta?.type === 'thinking_delta' && delta.delta) {
@@ -337,16 +346,13 @@ async function run() {
         if (event.type === 'tool_execution_end' && !event.isError)
             writeStatus(`[tool] ${event.toolName} OK\n`);
         if (event.type === 'tool_execution_end' && event.isError) {
-            failedTool = event.toolName;
             writeStatus(`[tool] ${event.toolName} ${event.result.content?.[0]?.text}\n`);
-            session.agent.abort();
         }
     });
     try {
         const previous = process.env.P;
         prompt = "you, " + prompt;
         await session.prompt(previous ? `Previous message ($P): ${JSON.stringify(previous)}\n\n${prompt}` : prompt);
-        if (failedTool) throw Error(failedTool + ' failed');
         const last = session.state.messages.at(-1);
         if (last?.role !== 'assistant' || last.stopReason !== 'stop')
             throw Error(last?.errorMessage || 'Incomplete model response: ' + last?.stopReason);

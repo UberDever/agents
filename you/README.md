@@ -125,13 +125,13 @@ PATH=/opt/you/node/bin:/usr/local/bin:/usr/bin:/bin GMAX_HOME=/opt/you/data/grep
 
 ## 4. Install a model
 
-Model id here is `you-qwen3:8b`. Can also have `you-qwen3:4b`, use
-`Modelfile.4b` and `qwen3:4b` source model.
+Choose a base model: `qwen3:4b`, `qwen3:8b` (the app default), or `qwen3.5:9b`.
 
-```
-/opt/you/node/bin/node app.mjs --tool ollama pull qwen3:8b
-/opt/you/node/bin/node app.mjs --tool ollama create you-qwen3:8b -f ./Modelfile
-/opt/you/node/bin/node app.mjs --tool ollama run --think=false you-qwen3:8b "2+2=" # expect 4
+```bash
+model=qwen3:8b
+/opt/you/node/bin/node app.mjs --tool ollama pull "$model" &&
+  /opt/you/node/bin/node app.mjs --tool ollama create "you-$model" -f "Modelfile.${model/:/-}" &&
+  LLM_MODEL="you-$model" /opt/you/node/bin/node app.mjs '2+2='
 ```
 
 
