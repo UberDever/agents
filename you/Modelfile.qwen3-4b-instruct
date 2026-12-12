@@ -1,4 +1,0 @@
-FROM qwen3:4b-instruct
-
-# Match the context window used by the local Pi assistant.
-PARAMETER num_ctx 8192

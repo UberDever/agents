@@ -175,9 +175,7 @@ if (!prompt || prompt.startsWith('--') || (enable_think && (shortMode || command
     exit(64);
 }
 
-// LLM_MODEL=you-ministral-3:8b
-// LLM_MODEL=you-gemma4:12b
-const model_id = process.env.LLM_MODEL || (shortMode ? 'you-qwen3:4b-instruct' : 'you-gemma4:12b');
+const model_id = process.env.LLM_MODEL || 'you-qwen3.5:4b';
 function optionReference(request) {
     const match = request.match(/\bhow (?:to|do i|can i) (?:use )?([a-z][a-z0-9_-]*)\b/i);
     if (!match) return '';
@@ -192,11 +190,8 @@ function optionReference(request) {
         + name + ' options: ' + options.slice(0, 80).map(option => option.trim()).join(' | ');
 }
 const reference = optionReference(prompt);
-const instruct4b = model_id.endsWith('qwen3:4b-instruct');
 const commandInstructions = [
-    instruct4b
-        ? 'Translate the request into a single concise Bash command for Linux. Output raw shell source without surrounding quotes or Markdown.'
-        : 'Translate the request into a single concise Bash command. Return only the command. Quote paths and preserve variable references.',
+    'Translate the request into a single concise Bash command. Return only the command. Quote paths and preserve variable references.',
     'For API documentation use the native documentation command with the fully qualified standard library name, e.g. python3 -m pydoc pathlib.Path or go doc net/http.Client.',
     'Use explicit output flags for every requested field. Keep output formatting separate from input selection.',
 ].join(' ');

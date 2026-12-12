@@ -127,18 +127,18 @@ PATH=/opt/you/node/bin:/usr/local/bin:/usr/bin:/bin GMAX_HOME=/opt/you/data/grep
 
 ## 4. Install a model
 
-Regular prompts and `--command` use `you-ministral-3:8b` with thinking off. Use `--short` or `--short --command` for `you-qwen3:4b-instruct`. Set `LLM_MODEL` to override model selection. For native thinking, select a model that supports it, for example `LLM_MODEL=you-gemma4:12b you --think "your request"`.
+All modes default to `you-qwen3.5:4b`. Thinking is off unless you use `--think`. The `--short` flag remains available for compatibility. Set `LLM_MODEL` to override model selection.
 
 `--think` has no default time limit. Set `YOU_THINK_SECONDS` to a positive number to cap streamed reasoning across turns. The app checks elapsed time as reasoning arrives. Model loading, tool calls and final output take additional time. Reaching the time or token limit stops the request without restarting it. The model's context and output limits still apply.
 
 ```bash
-model=qwen3:8b
+model=qwen3.5:4b
 /opt/you/node/bin/node app.mjs --tool ollama pull "$model" &&
   /opt/you/node/bin/node app.mjs --tool ollama create "you-$model" -f "Modelfile.${model/:/-}" &&
   LLM_MODEL="you-$model" /opt/you/node/bin/node app.mjs '2+2='
 ```
 
-Repeat the installation with `model=qwen3:4b-instruct` for `--short`. You can also install `qwen3.5:9b` and select it with `LLM_MODEL=you-qwen3.5:9b`.
+Optionally repeat the installation with `model=gemma4:e4b`. Select it for one request with `LLM_MODEL=you-gemma4:e4b you "your request"`.
 
 ## Select skills
 
@@ -192,10 +192,10 @@ a separate `you` invocation against a disposable project and isolated context.
 
 ```bash
 python3 bench.py
-python3 bench.py --model you-gemma4:12b sigils challenge names grep
-python3 bench.py --model you-gemma4:12b --repeat 3 --output gemma.jsonl
-python3 bench.py --model you-ministral-3:8b --repeat 3 --output ministral.jsonl
-python3 bench.py --model you-gemma4:12b --think --repeat 3 --output thinking.jsonl sigils challenge
+python3 bench.py --model you-gemma4:e4b sigils challenge names grep
+python3 bench.py --model you-gemma4:e4b --repeat 3 --output gemma.jsonl
+python3 bench.py --model you-qwen3.5:4b --repeat 3 --output qwen.jsonl
+python3 bench.py --model you-qwen3.5:4b --think --repeat 3 --output thinking.jsonl sigils challenge
 ```
 
 The runner checks file discovery, log and configuration reading, exported
