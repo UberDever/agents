@@ -1,13 +1,15 @@
 // Pi owns the model/tool loop. Subscribe to the decoded provider stream directly.
-import { spawn, spawnSync } from "node:child_process";
-import { open, opendir } from "node:fs/promises";
+import { execFile, spawn, spawnSync } from "node:child_process";
+import { open } from "node:fs/promises";
 import { dirname } from "node:path";
 import { exit } from "node:process";
 import { createInterface } from "node:readline";
 import { setTimeout as delay } from "node:timers/promises";
+import { promisify, styleText } from "node:util";
 
 const INSTALL_ROOT = "/opt/you";
 const OLLAMA_HOST = "127.0.0.1:11434";
+const THINKING_BUDGET_MS = 15_000;
 const OLLAMA_BIN = `${INSTALL_ROOT}/ollama/bin/ollama`;
 const GMAX_BIN = `${INSTALL_ROOT}/node_modules/.bin/gmax`;
 const gmaxEnv = {
@@ -65,82 +67,93 @@ async function ensureOllama() {
 
 const USAGE =
     `
-app <prompt> 
-    | --think <prompt> 
+app [--short] [--command] <prompt>
+    | --think <prompt>
     | --tool ollama|gmax [args...]
 
 During a prompt, type a correction in the terminal and press Enter to steer the next model turn.
 `
 
 const INSTRUCTIONS = [
-    'Return command-ready output. Print requested values literally and code directly. Keep reasoning brief.',
-    'Use the supplied conversation context to resolve follow-ups.',
-    'Use the directory listing for file presence and read_file for contents. Use semantic_search only to locate implementations. Search misses cannot establish file absence.',
-    'Use getenv for exported values. For filenames held in exported variables, pass the bare variable name to read_file with from_env=true. Preserve variable references in generated code.',
-    'If a lookup fails, use another relevant source or state what could not be verified.',
+    'For command syntax questions, give a shell example directly. Use placeholders only in the answer. Never call tools on invented inputs.',
+    'Answer directly using the supplied context and latest correction. Default to two to four sentences for explanations. Expand or include code when asked. Print commands and values literally.',
+    'For raw results set direct=true on the tool call. For explanations, filtering or further work set direct=false and analyze the results.',
+    'Use man for system documentation. Use find for filenames, grep for symbols and text, and semantic_search for concepts.',
+    'For multiple extensions use one recursive find glob such as *.{c,h}.',
+    'Verify unfamiliar file types from project evidence. Keep reasoning brief. Report lookup failures accurately.',
 ].join('\n');
 
-let args = process.argv;
-const _ = args.shift(); // node
-const app_path = args.shift();
+const args = process.argv.slice(2);
 
 if (!args.length) {
     console.error(USAGE)
     exit(-1)
 }
 
-/**
- * @type {string | undefined}
- */
-let prompt = undefined
-let command = undefined
-if (args[0].startsWith('--')) {
-    command = args[0].replace(/^--/, "")
-    args.shift()
-} else {
-    prompt = args[0]
+const flags = new Set();
+while (['--short', '--command', '--think'].includes(args[0])) {
+    flags.add(args.shift());
 }
+const shortMode = flags.has('--short');
+const commandMode = flags.has('--command');
+const enable_think = flags.has('--think');
+const prompt = args.shift();
 
-let enable_think = false;
-
-switch (command) {
-    case "think":
-        enable_think = true;
-        prompt = args.shift()
-        break
-    case "tool": {
-        const tool = args.shift();
-        let executable;
-        let env = { ...process.env };
-        if (tool === "ollama") {
-            executable = OLLAMA_BIN;
-            env = ollamaEnv;
-        } else if (tool === "gmax") {
-            executable = GMAX_BIN;
-            env = gmaxEnv;
-        } else {
-            console.error(USAGE);
-            exit(64);
-        }
-        const result = spawnSync(executable, args, {
-            stdio: "inherit",
-            env,
-        });
-        if (result.error) {
-            console.error(result.error.message);
-            exit(1);
-        }
-        if (result.signal) process.kill(process.pid, result.signal);
-        exit(result.status ?? 1);
+if (flags.size === 0 && prompt === '--tool') {
+    const tool = args.shift();
+    let executable;
+    let env = { ...process.env };
+    if (tool === "ollama") {
+        executable = OLLAMA_BIN;
+        env = ollamaEnv;
+    } else if (tool === "gmax") {
+        executable = GMAX_BIN;
+        env = gmaxEnv;
+    } else {
+        console.error(USAGE);
+        exit(64);
     }
+    const result = spawnSync(executable, args, {
+        stdio: "inherit",
+        env,
+    });
+    if (result.error) {
+        console.error(result.error.message);
+        exit(1);
+    }
+    if (result.signal) process.kill(process.pid, result.signal);
+    exit(result.status ?? 1);
 }
 
-if (!prompt) {
+if (!prompt || prompt.startsWith('--') || (enable_think && flags.size > 1)) {
     console.error(USAGE);
     exit(64);
 }
 
-const model_id = process.env.LLM_MODEL || 'you-qwen3:8b';
+const model_id = process.env.LLM_MODEL || (shortMode ? 'you-qwen3:4b-instruct' : 'you-qwen3:8b');
+function optionReference(request) {
+    const match = request.match(/\bhow (?:to|do i|can i) (?:use )?([a-z][a-z0-9_-]*)\b/i);
+    if (!match) return '';
+    const name = match[1];
+    const manual = spawnSync('man', ['1', name], {
+        encoding: 'utf8', timeout: 1500, env: { ...process.env, MANPAGER: 'cat', MANWIDTH: '140' },
+    });
+    if (manual.status !== 0) return '';
+    const options = manual.stdout.match(/^[ \t]*-[A-Za-z0-9],\s+--[\w-]+/gm);
+    if (!options) return '';
+    return '\nUse only necessary flags. Use quoted sample arguments instead of angle brackets.\n'
+        + name + ' options: ' + options.slice(0, 80).map(option => option.trim()).join(' | ');
+}
+const reference = optionReference(prompt);
+const instruct4b = model_id.endsWith('qwen3:4b-instruct');
+const commandInstructions = [
+    instruct4b
+        ? 'Translate the request into a single concise Bash command for Linux. Output raw shell source without surrounding quotes or Markdown.'
+        : 'Translate the request into a single concise Bash command. Return only the command. Quote paths and preserve variable references.',
+    'For API documentation use the native documentation command with the fully qualified standard library name, e.g. python3 -m pydoc pathlib.Path or go doc net/http.Client.',
+    'Use explicit output flags for every requested field. Keep output formatting separate from input selection.',
+    process.env.P && 'Use the exact paths from the input. Always double-quote every filename.',
+].filter(Boolean).join(' ');
 
 // config and setup Pi
 function resolvePiPackage(name) {
@@ -152,7 +165,7 @@ function resolvePiPackage(name) {
     }
 }
 const { InMemoryCredentialStore } = await import(resolvePiPackage('@earendil-works/pi-ai'));
-const { createAgentSession, createExtensionRuntime, createReadToolDefinition, ModelRuntime, SessionManager, SettingsManager } =
+const { createAgentSession, createExtensionRuntime, createFindToolDefinition, createGrepToolDefinition, createLsToolDefinition, createReadToolDefinition, ModelRuntime, SessionManager, SettingsManager } =
     await import(resolvePiPackage('@earendil-works/pi-coding-agent'));
 const modelRuntime = await ModelRuntime.create({ credentials: new InMemoryCredentialStore(), modelsPath: null, refreshOnCreate: false });
 modelRuntime.registerProvider('local', {
@@ -160,28 +173,17 @@ modelRuntime.registerProvider('local', {
     models: [{
         id: model_id, name: model_id, reasoning: true, input: ['text'],
         cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-        contextWindow: 8192, maxTokens: 8192,
-        thinkingLevelMap: { off: 'none' },
+        contextWindow: 8192, maxTokens: commandMode ? 512 : 8192,
+        samplingParams: commandMode ? { temperature: 0 } : undefined,
+        samplingParamsByThinkingLevel: { off: { reasoning_effort: 'none' } },
         compat: {
             supportsDeveloperRole: false, supportsStore: false,
-            // Ollama accepts "none" for Qwen3. Omit effort to use its default thinking mode.
-            supportsReasoningEffort: !enable_think,
+            // Let Ollama use its default effort when thinking is enabled.
+            supportsReasoningEffort: false,
             maxTokensField: 'max_tokens'
         }
     }],
 });
-
-const directoryEntries = [];
-try {
-    const directory = await opendir(process.cwd());
-    for await (const entry of directory) {
-        directoryEntries.push(entry.name);
-        if (directoryEntries.length === 40) break;
-    }
-} catch (error) {
-    if (error.code !== 'EACCES' && error.code !== 'EPERM') throw error;
-}
-const projectContext = JSON.stringify({ cwd: process.cwd(), sampleEntries: directoryEntries });
 
 const resourceLoader = {
     getExtensions: () => ({ extensions: [], errors: [], runtime: createExtensionRuntime() }),
@@ -189,7 +191,9 @@ const resourceLoader = {
     getSkills: () => ({ skills: [], diagnostics: [] }),
     getPrompts: () => ({ prompts: [], diagnostics: [] }),
     getThemes: () => ({ themes: [], diagnostics: [] }),
-    getSystemPrompt: () => INSTRUCTIONS + '\nWorking directory: ' + projectContext,
+    getSystemPrompt: () => (commandMode
+        ? commandInstructions
+        : INSTRUCTIONS + '\nWorking directory: ' + JSON.stringify(process.cwd())) + reference,
     getSystemPromptSource: () => undefined,
     getAppendSystemPrompt: () => [],
     getAppendSystemPromptSources: () => [],
@@ -210,6 +214,32 @@ const getenv = {
     async execute(_id, { name }) {
         const text = Object.hasOwn(process.env, name) ? process.env[name] : '(unset)';
         return { content: [{ type: 'text', text }], details: {} };
+    },
+};
+
+const runFile = promisify(execFile);
+const wantsManual = /^(?:please\s+)?(?:(?:show|give|fetch|get|print|display|open)(?:\s+me)?|gimme)?\s*(?:(?:the|a|its|that)\s+)?man(?:ual)?\s*page(?:\s+(?:for|of|on)\s+[\w.+()-]+)?[.!?]*$/i.test(prompt.trim());
+const manual = {
+    name: 'man',
+    label: 'man',
+    description: 'Display a full local Unix manual page by default. Set direct=false to consult an excerpt for analysis.',
+    parameters: {
+        type: 'object',
+        properties: {
+            name: { type: 'string', pattern: '^[a-zA-Z0-9_][a-zA-Z0-9_.+-]*$', description: 'Manual page name without section.' },
+            section: { type: 'string', pattern: '^[0-9][a-zA-Z0-9]*$', description: 'Optional manual section.' },
+        },
+        required: ['name'],
+        additionalProperties: false,
+    },
+    async execute(_id, { name, section, direct }, signal) {
+        const args = section ? [section, name] : [name];
+        const { stdout } = await runFile('man', ['--', ...args], {
+            signal, maxBuffer: 8 * 1024 * 1024,
+            env: { ...process.env, MANPAGER: 'cat', MAN_KEEP_FORMATTING: '' },
+        });
+        const text = direct || stdout.length <= 4000 ? stdout : stdout.slice(0, 4000) + '\n[Manual page excerpt]';
+        return { content: [{ type: 'text', text }] };
     },
 };
 
@@ -284,29 +314,61 @@ const semanticSearch = {
     },
 };
 
+function withDirectOutput(tool) {
+    return {
+        ...tool,
+        parameters: {
+            ...tool.parameters,
+            properties: {
+                ...tool.parameters.properties,
+                direct: { type: 'boolean', description: 'Return raw text as the final answer.' },
+            },
+        },
+        async execute(id, args, ...context) {
+            const direct = tool === manual ? wantsManual || (args.direct ?? true) : args.direct;
+            const result = await tool.execute(id, { ...args, direct }, ...context);
+            if (!direct || !result.content.every(part => part.type === 'text')) return result;
+            return { ...result, terminate: true, details: { ...result.details, direct: true } };
+        },
+    };
+}
+
+const tools = [
+    createLsToolDefinition(process.cwd()),
+    createFindToolDefinition(process.cwd()),
+    createGrepToolDefinition(process.cwd()),
+    readFile, manual, getenv, semanticSearch,
+].map(withDirectOutput);
+
+function label(text, color, stream = process.stderr) {
+    if (!stream.isTTY || process.env.NO_COLOR || process.env.TERM === 'dumb') return text;
+    return styleText(color, text, { stream });
+}
+
 async function run() {
     await ensureOllama();
     const { session } = await createAgentSession({
         model: modelRuntime.getModel('local', model_id), modelRuntime, resourceLoader,
         thinkingLevel: enable_think ? 'medium' : 'off', sessionManager: SessionManager.inMemory(process.cwd()),
         settingsManager: SettingsManager.inMemory({ compaction: { enabled: false }, retry: { enabled: false } }),
-        tools: [getenv.name, semanticSearch.name, readFile.name], customTools: [getenv, semanticSearch, readFile],
+        tools: commandMode || reference ? [] : tools.map(tool => tool.name),
+        customTools: tools,
     });
     const terminal = Boolean(process.stderr.isTTY);
     const input = process.stdin.isTTY ? createInterface({
-        input: process.stdin, output: process.stderr, terminal, prompt: 'steer> ',
+        input: process.stdin, output: process.stderr, terminal, prompt: label('steer>', 'yellow') + ' ',
     }) : undefined;
     let editing = false;
-    let pendingOutput = '';
+    const pendingOutput = [];
 
-    function writeStatus(text) {
-        if (editing) pendingOutput += text;
-        else process.stderr.write(text);
+    function writeStatus(text, stream = process.stderr) {
+        if (editing) pendingOutput.push({ stream, text });
+        else stream.write(text);
     }
     function finishEditing() {
         editing = false;
-        if (pendingOutput) process.stderr.write(pendingOutput);
-        pendingOutput = '';
+        for (const { stream, text } of pendingOutput) stream.write(text);
+        pendingOutput.length = 0;
     }
     function startEditing(_text, key) {
         if (editing || key.ctrl || key.name === 'return' || key.name === 'enter') return;
@@ -323,49 +385,106 @@ async function run() {
     }
     input?.on('line', line => {
         finishEditing();
-        if (line.trim()) session.steer(line).catch(error => writeStatus(`[steer] ${error.message}\n`));
+        if (line.trim()) session.steer(line).catch(error => writeStatus(`${label('[steer]', 'red')} ${error.message}\n`));
     });
     input?.on('close', () => {
         process.stdin.removeListener('keypress', startEditing);
         if (editing) process.stderr.write('\n');
         finishEditing();
     });
-    let emitted = false;
+    let thinkingStarted;
+    let thinkingRemaining = THINKING_BUDGET_MS;
+    let budgetReached = false;
     let inThinking = false;
+    const prefix = process.stdout.isTTY && !commandMode ? label('[final]', 'green', process.stdout) + '\n' : '';
+    // The original 4B Thinking model can mix unmarked reasoning into text.
+    const streamText = Boolean(prefix) && /^(?:you-)?qwen3(?:\.5:9b|:8b|:4b-instruct)$/.test(model_id);
+    let responseText = '';
+    let streamed = false;
     session.subscribe(event => {
         const delta = event.assistantMessageEvent;
-        if (enable_think && delta?.type === 'thinking_delta' && delta.delta) {
-            if (!inThinking) writeStatus('[thinking] ');
+        if (event.type === 'message_start' && event.message.role === 'assistant') {
+            responseText = '';
+            streamed = false;
+        }
+        if (streamText && delta?.type === 'text_delta') {
+            responseText += delta.delta;
+            if (streamed) {
+                writeStatus(delta.delta, process.stdout);
+            } else {
+                const start = responseText.trimStart();
+                // Wait for a possible split opening tag before showing any text.
+                if (!'<think>'.startsWith(start) && !start.startsWith('<think>')) {
+                    writeStatus(prefix + start, process.stdout);
+                    streamed = true;
+                }
+            }
+        }
+        if (event.type === 'message_end' && event.message.role === 'assistant' && streamed && !responseText.endsWith('\n')) {
+            writeStatus('\n', process.stdout);
+        }
+        if (enable_think && !budgetReached && delta?.type === 'thinking_delta' && delta.delta) {
+            if (!inThinking) {
+                thinkingStarted = performance.now();
+                writeStatus(label('[thinking]', 'magenta') + ' ');
+            }
+            if (performance.now() - thinkingStarted >= thinkingRemaining) {
+                budgetReached = true;
+                session.agent.abort();
+                return;
+            }
             writeStatus(delta.delta);
             inThinking = true;
-            if (delta.delta.trim()) emitted = true;
         } else if (inThinking && delta?.type === 'thinking_end') {
+            thinkingRemaining -= performance.now() - thinkingStarted;
             writeStatus('\n');
             inThinking = false;
         }
-        if (event.type === 'tool_execution_end' && !event.isError)
-            writeStatus(`[tool] ${event.toolName} OK\n`);
+        if (event.type === 'tool_execution_end' && !event.isError) {
+            writeStatus(`${label('[tool]', 'cyan')} ${event.toolName} OK\n`);
+        }
         if (event.type === 'tool_execution_end' && event.isError) {
-            writeStatus(`[tool] ${event.toolName} ${event.result.content?.[0]?.text}\n`);
+            writeStatus(`${label('[tool]', 'red')} ${event.toolName} ${event.result.content?.[0]?.text}\n`);
         }
     });
     try {
         const previous = process.env.P;
-        prompt = "you, " + prompt;
-        await session.prompt(previous ? `Previous message ($P): ${JSON.stringify(previous)}\n\n${prompt}` : prompt);
-        const last = session.state.messages.at(-1);
+        await session.prompt(previous ? `Supplied context:\n${previous}\n\nRequest:\n${prompt}` : prompt);
+        let last = session.state.messages.at(-1);
+        const hitTokenLimit = enable_think && last?.stopReason === 'length';
+        if (budgetReached || hitTokenLimit) {
+            if (inThinking) writeStatus('\n');
+            inThinking = false;
+            const reason = budgetReached ? 'Thinking budget reached' : 'Token limit reached';
+            writeStatus(label('[retry]', 'yellow') + ` ${reason}. Continuing with thinking off.\n`);
+            session.setThinkingLevel('off');
+            await session.prompt('Finish the original request concisely using the evidence gathered and the latest correction. Verify any missing facts directly.');
+            last = session.state.messages.at(-1);
+        }
+        if (last?.role === 'toolResult' && last.details?.direct && !last.isError) {
+            const messages = session.state.messages;
+            const start = messages.findLastIndex(message => message.role !== 'toolResult') + 1;
+            input?.close();
+            for (const result of messages.slice(start)) {
+                const text = result.content.map(part => part.text).join('\n');
+                process.stdout.write(text.endsWith('\n') ? text : text + '\n');
+            }
+            return;
+        }
         if (last?.role !== 'assistant' || last.stopReason !== 'stop')
             throw Error(last?.errorMessage || 'Incomplete model response: ' + last?.stopReason);
-        if (enable_think && !emitted) throw Error('Model returned no thinking deltas');
-        const answer = last.content.filter(part => part.type === 'text').map(part => part.text).join('').trim();
+        let answer = last.content.filter(part => part.type === 'text').map(part => part.text).join('').trim();
+        // Some Qwen responses put the reasoning terminator on its own line in the text channel.
+        const boundary = (answer.startsWith('<think>') ? /<\/think>/ : /^[ \t]*<\/think>[ \t]*$/m).exec(answer);
+        if (boundary) answer = answer.slice(boundary.index + boundary[0].length).trim();
+        else if (answer.startsWith('<think>')) throw Error('Model returned an incomplete thinking block');
         if (!answer) throw Error('Empty final answer');
         input?.close();
-        const prefix = process.stdout.isTTY ? '[final]\n' : '';
-        process.stdout.write(prefix + answer + '\n');
+        if (!streamed) process.stdout.write(prefix + answer + '\n');
     } finally {
         input?.close();
         if (inThinking) writeStatus('\n');
         session.dispose();
     }
 }
-run().catch(error => { console.error('llm:', error.message); process.exitCode = 1; });
+run().catch(error => { console.error(label('llm:', 'red'), error.message); process.exitCode = 1; });

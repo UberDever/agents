@@ -125,7 +125,9 @@ PATH=/opt/you/node/bin:/usr/local/bin:/usr/bin:/bin GMAX_HOME=/opt/you/data/grep
 
 ## 4. Install a model
 
-Choose a base model: `qwen3:4b`, `qwen3:8b` (the app default), or `qwen3.5:9b`.
+Regular prompts and `--command` use `you-qwen3:8b` with thinking off. Use `--think` to enable thinking on 8B. Use `--short` or `--short --command` for `you-qwen3:4b-instruct`. Set `LLM_MODEL` to override model selection.
+
+`--think` allows about 12 seconds of streamed reasoning across all turns. Once the budget runs out, the session continues with thinking off. Model loading, tool calls and final output take additional time.
 
 ```bash
 model=qwen3:8b
@@ -134,4 +136,22 @@ model=qwen3:8b
   LLM_MODEL="you-$model" /opt/you/node/bin/node app.mjs '2+2='
 ```
 
+Repeat the installation with `model=qwen3:4b-instruct` for `--short`. You can also install `qwen3.5:9b` and select it with `LLM_MODEL=you-qwen3.5:9b`.
 
+## Pass context to a prompt
+
+Use `you --command` to generate Bash from supplied context. Command mode disables tools and limits output to 512 tokens. Capture command output in `P` for a single invocation:
+
+```bash
+P="$(find ./src -type f -name '*.c')" you --command 'Count lines in these files.'
+```
+
+To paste multiline context in Bash, use command substitution around the heredoc:
+
+```bash
+P="$(cat <<'EOF'
+src/main.c
+tests/test parser.c
+EOF
+)" you --command 'Count lines in these files.'
+```
