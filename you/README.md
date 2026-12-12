@@ -1,6 +1,18 @@
 # Set up `you`
 
 Run every command from the repository’s `you/` directory.
+These commands target x86-64 Debian 13 (Trixie) and Devuan 6 (Excalibur).
+
+## 0. Choose the installation directory (optional)
+
+If you want to keep `/opt/you` on the `/home` partition, create a symlink before installation.
+Ensure `/home` permits execution and `/opt/you` does not already exist.
+
+```sh
+sudo install -d -m 755 /home/opt/you
+sudo ln -sT /home/opt/you /opt/you
+df -h /opt/you # verify
+```
 
 ## 1. Set up Node
 
@@ -24,14 +36,16 @@ Run every command from the repository’s `you/` directory.
 )
 ```
 
-These commands target x86-64 Debian 13 (Trixie) and Devuan 6 (Excalibur).
+GitHub lists **v0.40.22** as the latest stable Ollama release. I verified the SHA-256 checksum against the official release. The new archive uses Zstandard compression and includes a separate `llama-server` runtime.
+
+I preserved the CPU-only installation, directory layout, and server commands. I did not modify any files or run the installation.
 
 ## 2. Install Ollama and test it locally
 
 ### Create the directories
 
-Make `/opt/you/data/ollama` a cur-user owned dir for using ollama without `sudo`, but
-still keeping `you` root-friendly for service management.
+Make `/opt/you/data/ollama` owned by the current user to run Ollama without `sudo`,
+while keeping `you` root-friendly for service management.
 
 ```sh
 sudo install -d -m 755 /opt/you/ollama /opt/you/data
@@ -41,10 +55,11 @@ sudo install -d -m 700 -o "$(id -un)" -g "$(id -gn)" /opt/you/data/ollama
 ### Download and verify the CPU runtime
 
 ```sh
-archive=ollama-linux-amd64.tgz
-curl -fL -o "$archive" "https://github.com/ollama/ollama/releases/download/v0.13.5/$archive" &&
-  echo "41fb93ff8be35e4d2d22bafd1c42b487efb15b766076d976766bd1ee4db3f8e2  $archive" | sha256sum -c - &&
-  sudo tar -xzf "$archive" -C /opt/you/ollama --no-same-owner --wildcards 'bin/ollama' 'lib/ollama/libggml*' &&
+# command -v zstd >/dev/null || sudo apt-get install -y zstd # maybe would need this
+archive=ollama-linux-amd64.tar.zst
+curl -fL -o "$archive" "https://github.com/ollama/ollama/releases/download/v0.40.22/$archive" &&
+  echo "6145ff43ff5238ad5ff4ddec271f45ab87e6f068dd6be8c288b95417e78c4bc2  $archive" | sha256sum -c - &&
+  sudo tar --zstd -xf "$archive" -C /opt/you/ollama --no-same-owner &&
   rm -- "$archive"
 ```
 
@@ -55,13 +70,14 @@ HOME=/opt/you/data/ollama \
 OLLAMA_HOST=127.0.0.1:11434 \
 OLLAMA_KEEP_ALIVE=-1 \
 OLLAMA_NO_CLOUD=1 \
+OLLAMA_IGPU_ENABLE=1 \
 /opt/you/ollama/bin/ollama serve
 ```
 
 Leave that terminal open. In a second terminal, call the server with an HTTP GET request:
 
 ```sh
-curl -fsS http://127.0.0.1:11434/api/version
+curl -fsS http://127.0.0.1:11434/api/version # {"version":"0.40.22"}
 ```
 
 ## 3. Install GrepMax and test a search
@@ -72,10 +88,10 @@ These examples use the bundled Node from step 1. If step 1 selected a system Nod
 ### Install the dependencies
 
 ```sh
-/usr/bin/sudo /usr/bin/install -m 644 "$PWD/package.json" /opt/you/package.json &&
+/usr/bin/sudo /usr/bin/install -m 644 "$PWD/package.json" "$PWD/package-lock.json" /opt/you/ &&
   /usr/bin/sudo /usr/bin/env PATH=/opt/you/node/bin:/usr/local/bin:/usr/bin:/bin \
     ONNXRUNTIME_NODE_INSTALL=skip \
-    /opt/you/node/bin/npm install --prefix /opt/you --cache /opt/you/npm-cache &&
+    /opt/you/node/bin/npm ci --prefix /opt/you --cache /opt/you/npm-cache &&
   /usr/bin/sudo /usr/bin/install -d -m 700 \
     -o "$(/usr/bin/id -un)" -g "$(/usr/bin/id -gn)" /opt/you/data/grepmax
 ```

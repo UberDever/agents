@@ -21,6 +21,7 @@ const ollamaEnv = {
     OLLAMA_HOST,
     OLLAMA_KEEP_ALIVE: process.env.OLLAMA_KEEP_ALIVE ?? "-1",
     OLLAMA_NO_CLOUD: "1",
+    OLLAMA_IGPU_ENABLE: "1",
 };
 
 async function ollamaReady() {
@@ -77,7 +78,7 @@ const INSTRUCTIONS = [
     'Keep reasoning brief. Solve the request once, then finish.',
     'For Bash source, return the requested definition directly. Start with the code itself.',
     'Use getenv to look up the current value of an exported variable. Pass its name without the dollar sign.',
-    'Use read_file to read a known path. If an exported variable holds the filename, call read_file directly with path set to the variable name and from_env=true.',
+    'Pass literal filenames such as ~/.bashrc directly to read_file. Set from_env=true only when an exported variable holds the filename, and pass its bare variable name.',
     'Use semantic_search to find where or how something is implemented. When asked to search specific indexed folders, pass one project/folder per call in indexed_folders.',
     'Use tools when needed. For generated code that references a variable, leave the variable reference in the code.',
     'Current working directory: ' + JSON.stringify(process.cwd()),
@@ -146,11 +147,19 @@ if (!prompt) {
 const model_id = process.env.LLM_MODEL || 'you-qwen3:8b';
 
 // config and setup Pi
-const { AuthStorage, createAgentSession, createExtensionRuntime, createReadToolDefinition, ModelRegistry, SessionManager, SettingsManager } =
-    await import(`${INSTALL_ROOT}/node_modules/@mariozechner/pi-coding-agent/dist/index.js`);
-const authStorage = AuthStorage.inMemory();
-const modelRegistry = ModelRegistry.inMemory(authStorage);
-modelRegistry.registerProvider('local', {
+function resolvePiPackage(name) {
+    try {
+        return import.meta.resolve(name);
+    } catch (error) {
+        if (error.code !== 'ERR_MODULE_NOT_FOUND') throw error;
+        return `${INSTALL_ROOT}/node_modules/${name}/dist/index.js`;
+    }
+}
+const { InMemoryCredentialStore } = await import(resolvePiPackage('@earendil-works/pi-ai'));
+const { createAgentSession, createExtensionRuntime, createReadToolDefinition, ModelRuntime, SessionManager, SettingsManager } =
+    await import(resolvePiPackage('@earendil-works/pi-coding-agent'));
+const modelRuntime = await ModelRuntime.create({ credentials: new InMemoryCredentialStore(), modelsPath: null, refreshOnCreate: false });
+modelRuntime.registerProvider('local', {
     baseUrl: `http://${OLLAMA_HOST}/v1`, api: 'openai-completions', apiKey: 'ollama',
     models: [{
         id: model_id, name: model_id, reasoning: true, input: ['text'],
@@ -173,7 +182,9 @@ const resourceLoader = {
     getPrompts: () => ({ prompts: [], diagnostics: [] }),
     getThemes: () => ({ themes: [], diagnostics: [] }),
     getSystemPrompt: () => INSTRUCTIONS,
+    getSystemPromptSource: () => undefined,
     getAppendSystemPrompt: () => [],
+    getAppendSystemPromptSources: () => [],
     extendResources() { },
     async reload() { },
 };
@@ -204,11 +215,11 @@ const readFile = {
         ...reader.parameters,
         properties: {
             ...reader.parameters.properties,
-            from_env: { type: 'boolean', description: 'Resolve path as the name of an exported variable holding the filename.' },
+            from_env: { type: 'boolean', description: 'Set only when path is a bare environment variable name such as CONFIG_FILE. Omit for literal filenames.' },
         },
     },
     execute(id, { path, from_env, ...options }, ...context) {
-        if (from_env) {
+        if (from_env && /^[A-Za-z_][A-Za-z0-9_]*$/.test(path)) {
             if (!Object.hasOwn(process.env, path) || !process.env[path])
                 throw Error(`No filename in exported variable ${path}`);
             path = process.env[path];
@@ -266,7 +277,7 @@ const semanticSearch = {
 async function run() {
     await ensureOllama();
     const { session } = await createAgentSession({
-        model: modelRegistry.find('local', model_id), modelRegistry, authStorage, resourceLoader,
+        model: modelRuntime.getModel('local', model_id), modelRuntime, resourceLoader,
         thinkingLevel: enable_think ? 'medium' : 'off', sessionManager: SessionManager.inMemory(process.cwd()),
         settingsManager: SettingsManager.inMemory({ compaction: { enabled: false }, retry: { enabled: false } }),
         tools: [getenv.name, semanticSearch.name, readFile.name], customTools: [getenv, semanticSearch, readFile],
@@ -333,6 +344,7 @@ async function run() {
     });
     try {
         const previous = process.env.P;
+        prompt = "you, " + prompt;
         await session.prompt(previous ? `Previous message ($P): ${JSON.stringify(previous)}\n\n${prompt}` : prompt);
         if (failedTool) throw Error(failedTool + ' failed');
         const last = session.state.messages.at(-1);

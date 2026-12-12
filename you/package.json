@@ -7,8 +7,14 @@
     "node": ">=24.12"
   },
   "dependencies": {
-    "@mariozechner/pi-coding-agent": "0.73.1",
-    "@modelcontextprotocol/sdk": "1.29.0",
+    "@earendil-works/pi-ai": "1.10.0",
+    "@earendil-works/pi-coding-agent": "1.10.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "grepmax": "0.26.125"
+  },
+  "overrides": {
+    "@earendil-works/pi-coding-agent": {
+      "minimatch": "^11.0.10"
+    }
   }
 }
