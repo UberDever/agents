@@ -138,20 +138,28 @@ model=qwen3:8b
 
 Repeat the installation with `model=qwen3:4b-instruct` for `--short`. You can also install `qwen3.5:9b` and select it with `LLM_MODEL=you-qwen3.5:9b`.
 
-## Pass context to a prompt
+## Explicit context
 
-Use `you --command` to generate Bash from supplied context. Command mode disables tools and limits output to 512 tokens. Capture command output in `P` for a single invocation:
-
-```bash
-P="$(find ./src -type f -name '*.c')" you --command 'Count lines in these files.'
-```
-
-To paste multiline context in Bash, use command substitution around the heredoc:
+Add this line to `~/.bashrc`:
 
 ```bash
-P="$(cat <<'EOF'
-src/main.c
-tests/test parser.c
-EOF
-)" you --command 'Count lines in these files.'
+source ~/dev/agents/you/context.bash
 ```
+
+Each interactive Bash shell creates a private temporary file when it starts without an inherited context. Subshells inherit the path. To share a context, copy the path from `echo "$YOU_CONTEXT"` and export it as `YOU_CONTEXT` in another shell.
+
+```bash
+ctx                       # Type or paste text, then press Ctrl+D
+ctx < main.c
+git diff | ctx
+echo 'Use C99.' >> "$YOU_CONTEXT"
+you "Explain the change" | ctx
+cat "$YOU_CONTEXT"
+"$EDITOR" "$YOU_CONTEXT"
+> "$YOU_CONTEXT"          # Clear
+unset YOU_CONTEXT         # Disable
+```
+
+Only explicit writes enter the file. Appends preserve the input exactly, including whether it ends with a newline. Each prompt includes the last `YOU_CONTEXT_LIMIT` Unicode code points (default 8000, zero disables reading). File access errors go to stderr and stop the request.
+
+Temporary files follow the system's /tmp cleanup policy and can survive shell exit. Shells never delete a shared file on exit.
