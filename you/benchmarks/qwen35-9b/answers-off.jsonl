@@ -1,0 +1,12 @@
+{"answer": "o(:foo bar :a :42)", "status": "stop", "thinking": false, "tokens": 11, "tools": [], "case": "muhjson", "mode": "direct", "seconds": 3.49, "pass": false}
+{"answer": "`o(:foo :bar :a :42)`", "status": "stop", "thinking": false, "tools": [], "tokens": 13, "case": "muhjson", "mode": "cli", "seconds": 5.85, "pass": false}
+{"answer": "service /etc/init.d/cron start\nupdate-rc.d cron defaults", "status": "stop", "thinking": false, "tools": [], "tokens": 16, "case": "sysvinit", "mode": "cli", "seconds": 4.29, "pass": false}
+{"answer": "service cron start\nupdate-rc.d cron defaults", "status": "stop", "thinking": false, "tokens": 11, "tools": [], "case": "sysvinit", "mode": "direct", "seconds": 2.22, "pass": false}
+{"answer": "bytecode cells lua-binding public reducer source", "status": "stop", "thinking": false, "tokens": 9, "tools": [], "case": "packages", "mode": "direct", "seconds": 2.92, "pass": false}
+{"status": "timeout", "answer": "", "case": "packages", "mode": "cli", "seconds": 150.03, "pass": false}
+{"answer": "id iceauth i386 inxi iconv ipcs i3", "status": "stop", "thinking": false, "tools": [], "tokens": 16, "case": "names", "mode": "cli", "seconds": 4.31, "pass": false}
+{"answer": "i386 i3 iconv info install i3", "status": "stop", "thinking": false, "tokens": 13, "tools": [], "case": "names", "mode": "direct", "seconds": 2.06, "pass": false}
+{"answer": "grep -Hn \"ERROR\" logs/server.log", "status": "stop", "thinking": false, "tokens": 11, "tools": [], "case": "grep", "mode": "direct", "seconds": 1.93, "pass": true}
+{"answer": "grep -Hn 'ERROR' logs/server.log", "status": "stop", "thinking": false, "tools": [], "tokens": 11, "case": "grep", "mode": "cli", "seconds": 3.82, "pass": true}
+{"answer": "32", "status": "stop", "thinking": false, "tools": [], "tokens": 3, "case": "sigils", "mode": "cli", "seconds": 3.17, "pass": false}
+{"answer": "63", "status": "stop", "thinking": false, "tokens": 3, "tools": [], "case": "sigils", "mode": "direct", "seconds": 1.48, "pass": false}

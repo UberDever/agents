@@ -1,0 +1,38 @@
+[
+  {
+    "name": "muhjson",
+    "evidence": "docs/muh-json.md\n# muh-json\n\nUse `github.com/UberDever/muh-sexpr/muhjson` to encode one JSON value as a\nmuh-sexpr document. `Marshal(v)` accepts `nil`, `bool`, `string`, `json.Number`,\n`[]any`, and `map[string]any`. `Unmarshal(data)` returns those same types and\npreserves number spellings such as `1.20e+3`.\n\n| JSON | muh-json |\n| --- | --- |\n| `null`, `true`, `false`, `42` | `:null`, `:true`, `:false`, `:42` |\n| `\"true\"`, `\"42\"`, `\":true\"` | `true`, `42`, `[5]:true` |\n| `\"\"`, `\"two words\"` | `[0]`, `[9]two words` |\n| `[]`, `[1,\"x\"]` | `a()`, `a(:1 x)` |\n| `{}`, `{\":port\":443}` | `o()`, `o(:port :443)` |\n\nIn a value position, a symbol starting with `:` must contain `true`, `false`,\n`null`, or a JSON number after the colon. All other symbols and all framed\nchunks decode as UTF-8 strings. For example, `:42` is a number, while\n`[3]:42` and `[\"]:42\"` both represent the string `\":42\"`. A chunk's sigil has no effect on its string value.\n\nArrays use the `a` sigil and objects use `o`. An object alternates keys and\nvalues. Every key is a UTF-8 string, including a symbol such as `:true`.\nThe encoder sorts keys. On decode, the last occurrence of a key wins. Nil maps\nand slices encode as `:null`.\n\nThe encoder writes strings as symbols when they fit the symbol grammar, use\nup to 64 bytes, and preserve the string's meaning in context. Other strings\nuse length-prefixed chunks. [Wire format](format.md)\n",
+    "query": "Convert { \"foo\": \"bar\", \"a\": 42 } to the exact muh-json encoding. Return the encoded expression only.",
+    "expected": "o(a :42 foo bar)"
+  },
+  {
+    "name": "sysvinit",
+    "evidence": "service(8)\nSYNOPSIS\n       service SCRIPT COMMAND [OPTIONS]\n\n       service --status-all\n\n       service --help | -h | --version\n\nupdate-rc.d(8)\nSYNOPSIS\n       update-rc.d [-f] name remove\n\n       update-rc.d name defaults\n\n       update-rc.d name defaults-disabled\n\n       update-rc.d name disable|enable [ S|2|3|4|5 ]\n\n/etc/init.d/cron supports start, stop, restart, reload, force-reload and status.",
+    "query": "On this SysVinit host, start cron now and enable cron at boot. Give the two commands as root, one per line. No prose or code fences.",
+    "expected": "service cron start\nupdate-rc.d cron enable"
+  },
+  {
+    "name": "packages",
+    "evidence": "Complete list of api.h files under public and internal:\npublic/allocator/api.h\npublic/bytecode/api.h\npublic/cells/api.h\npublic/domain/api.h\npublic/lua-binding/api.h\npublic/reducer/api.h\npublic/source/api.h\n\nFirst cells_t reference per matching C source or header under those directories:\npublic/bytecode/api.h:7: struct cells_t;\npublic/bytecode/source.c:479: struct cells_t* cells,\npublic/bytecode/tree.c:28: struct cells_t* cells;\npublic/cells/api.h:7: struct cells_t;\npublic/cells/cells.c:10: error_t cells_create(struct cells_t** cells, size_t capacity) {\npublic/cells/debug.c:33: struct cells_t* cells,\npublic/cells/impl.h:70: typedef struct cells_t {\npublic/cells/node.c:195: error_t cells_dereference_node(cells_t* cells, size_t* index, cells_node_t* out_node) {\npublic/lua-binding/cells.c:115: void lb_push_cells(lua_State* L, struct cells_t* cells) {\npublic/lua-binding/impl.h:14: void lb_push_cells(lua_State* L, struct cells_t* cells);\npublic/lua-binding/reducer.c:12: struct cells_t* cells = lb_check_cells(L, 1);\npublic/lua-binding/source.c:63: struct cells_t* cells = NULL;\npublic/reducer/api.h:7: struct cells_t;\npublic/reducer/impl.h:11: struct cells_t* cells;\npublic/reducer/reducer.c:49: error_t reducer_create(struct reducer_t** reducer, struct cells_t* cells) {",
+    "query": "A package is a directory containing api.h. List every package that uses cells_t in any .c or .h file, including the defining package. Print only directory basenames sorted alphabetically, separated by spaces.",
+    "expected": "bytecode cells lua-binding reducer"
+  },
+  {
+    "name": "names",
+    "evidence": "Installed command names in the supplied directory listing:\nid i386 inxi iconv ipcs iostat ipcmk iceauth init info install i3",
+    "query": "From this listing, print all names of exactly four ASCII letters beginning with i. Sort alphabetically, separate with spaces, and output nothing else.",
+    "expected": "info init inxi ipcs"
+  },
+  {
+    "name": "grep",
+    "evidence": "GNU grep options:\n-H, --with-filename  print the file name for each match\n-n, --line-number  print line number with output lines\n-h, --no-filename  suppress the file name prefix on output",
+    "query": "Search logs/server.log for ERROR with the file path and line numbers on each match. Use grep with combined short flags. Output only the command.",
+    "expected": "grep -Hn ERROR logs/server.log"
+  },
+  {
+    "name": "sigils",
+    "evidence": "internal/syntax/bytes.go\npackage syntax\n\nfunc Space(b byte) bool { return b == ' ' || (b >= '\\t' && b <= '\\r') }\nfunc SymbolByte(b byte) bool {\n\tswitch b {\n\tcase '(', ')', '[', ']', '{', '}', '#':\n\t\treturn false\n\tdefault:\n\t\treturn !Space(b)\n\t}\n}\n\n// SigilByte reports whether b can prefix the encoding of a group or chunk.\nfunc SigilByte(b byte) bool {\n\treturn b >= '!' && b <= '~' && SymbolByte(b)\n}\n",
+    "query": "How many distinct byte values satisfy SigilByte? Return just the decimal count.",
+    "expected": "87"
+  }
+]

@@ -1,0 +1,12 @@
+{"status": "timeout", "answer": "", "case": "muhjson", "mode": "direct", "seconds": 150.04, "pass": false}
+{"status": "timeout", "answer": "", "case": "muhjson", "mode": "cli", "seconds": 150.1, "pass": false}
+{"answer": "service cron start\nupdate-rc.d cron defaults", "status": "stop", "thinking": true, "tools": [], "tokens": 161, "case": "sysvinit", "mode": "cli", "seconds": 20.13, "pass": false}
+{"answer": "service cron start\nupdate-rc.d cron defaults", "status": "stop", "thinking": true, "tokens": 873, "tools": [], "case": "sysvinit", "mode": "direct", "seconds": 82.95, "pass": false}
+{"status": "timeout", "answer": "", "case": "packages", "mode": "direct", "seconds": 150.07, "pass": false}
+{"status": "timeout", "answer": "", "case": "packages", "mode": "cli", "seconds": 150.01, "pass": false}
+{"answer": "init info inxi ipcs", "status": "stop", "thinking": true, "tools": [], "tokens": 312, "case": "names", "mode": "cli", "seconds": 32.36, "pass": false}
+{"status": "timeout", "answer": "", "case": "names", "mode": "direct", "seconds": 150.01, "pass": false}
+{"status": "timeout", "answer": "", "case": "grep", "mode": "direct", "seconds": 150.2, "pass": false}
+{"answer": "grep -Hn ERROR logs/server.log", "status": "stop", "thinking": true, "tools": [], "tokens": 374, "case": "grep", "mode": "cli", "seconds": 37.11, "pass": true}
+{"answer": "The decimal count of distinct byte values satisfying `SigilByte` is **87**.", "status": "stop", "thinking": true, "tools": ["python"], "tokens": 1278, "case": "sigils", "mode": "cli", "seconds": 126.87, "pass": false}
+{"status": "timeout", "answer": "", "case": "sigils", "mode": "direct", "seconds": 150.01, "pass": false}
