@@ -62,7 +62,7 @@ async function searchScope(folder = '.') {
 }
 
 const semanticSearch = tool('semantic_search',
-    'GrepMax returns up to 3 semantic matches. Omit indexed_folders to search cwd recursively.', {
+    'Locate relevant source files by meaning. Results are limited to three examples. For an exhaustive count, inspect the registry or implementation they point to. Omit indexed_folders to search cwd recursively.', {
         query: { type: 'string', minLength: 1 },
         indexed_folders: { type: 'string', minLength: 1, description: 'One relative or absolute directory per call, or * for all indexes.' },
     }, ['query'], async ({ query, indexed_folders }, signal) => {
@@ -89,12 +89,14 @@ const semanticSearch = tool('semantic_search',
     });
 
 function fileTool(definition, description) {
-    const properties = Object.fromEntries(Object.entries(definition.parameters.properties)
-        .map(([key, { description, ...schema }]) => [key, schema]));
+    const parameters = definition.parameters;
+    const needsSearchRoot = cwd === homedir() && ['find', 'grep'].includes(definition.name);
     return {
         ...definition, description,
-        parameters: { ...definition.parameters, properties },
+        parameters: needsSearchRoot ? { ...parameters, required: [...parameters.required, 'path'] } : parameters,
         execute(id, { path, limit = 30, ...args }, ...context) {
+            if (needsSearchRoot && !path?.trim())
+                throw Error('Specify the search path. Use the requested directory, or "." to search home explicitly.');
             return definition.execute(id, { ...args, path: path && hostPath(path), limit }, ...context);
         },
     };
@@ -126,8 +128,8 @@ export async function createTools(noExec, preview) {
     const { createLsToolDefinition, createFindToolDefinition, createGrepToolDefinition } = await pi('coding-agent');
     return [
         fileTool(createLsToolDefinition(cwd), 'List directory entries.'),
-        fileTool(createFindToolDefinition(cwd), 'Recursive filename glob, e.g. *.{c,h} or i???.'),
-        fileTool(createGrepToolDefinition(cwd), 'Search contents by regex. Context in lines.'),
+        fileTool(createFindToolDefinition(cwd), 'Find filenames under path. Returned names are relative to that directory.'),
+        fileTool(createGrepToolDefinition(cwd), 'Search contents by regex. For a known file, pass its full filename as path. For a glob, pass the same directory used by find as path.'),
         ...common,
     ];
 }

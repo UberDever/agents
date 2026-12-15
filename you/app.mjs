@@ -89,7 +89,7 @@ const instructions = [
         ? commandPrompt(language)
         : 'Keep paths relative to cwd unless given an absolute path. Inspect files with '
             + (values['no-exec'] ? 'ls, find or grep.' : 'Python. Compute counts from the data.')
-            + ' Report verified results without rerunning. Return code only when requested. Host read-only. Home: ' + JSON.stringify(homedir())
+            + ' If another tool is needed, call it now. Finish with the verified answer or the specific evidence you could not obtain. Return code only when requested. Host read-only. Home: ' + JSON.stringify(homedir())
             + '\nUse short, plain sentences. Keep exact terms, paths and errors. Skip filler and unsolicited advice.'
             + ' For simple checks, give the result and evidence in one line. Stop there.',
     `\n<model>\nYou are powered by the model ${modelId} (provider: local).\n</model>`,
@@ -214,12 +214,13 @@ function observe(agent, ui, corrections) {
     agent.subscribe(event => {
         if (corrections.length) return;
         const { type, message, toolName, toolCallId } = event;
+        if (type === 'turn_start') ui.processing('model');
         if (type === 'message_update') return onDelta(event.assistantMessageEvent);
         if (type === 'message_start' && message.role === 'assistant') {
             response = '';
             streamed = false;
         }
-        if (type === 'message_end' || type === 'tool_execution_start') {
+        if (type === 'message_end' && message.role === 'assistant') {
             finishThinking();
             ui.clear();
         }
@@ -232,12 +233,14 @@ function observe(agent, ui, corrections) {
         }
         if (type === 'tool_execution_start') {
             attempts++;
-            if (toolName !== 'python') calls.set(toolCallId, ' ' + JSON.stringify(event.args));
+            calls.set(toolCallId, { name: toolName, args: toolName === 'python' ? '' : ' ' + JSON.stringify(event.args) });
+            ui.processing(toolName);
         }
         if (type === 'tool_execution_end') {
-            const args = calls.get(toolCallId) ?? '';
+            const args = calls.get(toolCallId)?.args ?? '';
             calls.delete(toolCallId);
             ui.write(`${label('[tool]', 'cyan')} ${toolName}${args} ${toolStatus(event)}${statusTag()}\n`);
+            if (calls.size) ui.processing([...calls.values()].map(call => call.name).join(', '));
         }
     });
     return {
