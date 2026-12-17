@@ -10,14 +10,23 @@ export function label(text, color, stream = process.stderr) {
 export function terminal(onCorrection) {
     const { stdin, stderr } = process;
     const queue = [];
-    let editing, processing;
+    let editing, processing, displayed;
     const input = stdin.isTTY && createInterface({
         input: stdin, output: stderr, terminal: true, prompt: label('steer>', 'yellow') + ' ',
     });
 
     function clear() {
-        if (processing) stderr.write('\r\x1b[2K');
-        processing = false;
+        if (displayed !== undefined && process.env.TERM !== 'dumb') stderr.write('\r\x1b[2K');
+        processing = displayed = undefined;
+    }
+
+    function showProcessing(tag) {
+        if (!stderr.isTTY) return;
+        processing = tag;
+        if (editing || tag === displayed) return;
+        if (displayed !== undefined && process.env.TERM !== 'dumb') stderr.write('\r\x1b[2K');
+        displayed = tag;
+        stderr.write(label('[processing]', 'cyan') + (tag ? ' ' + tag : '') + (process.env.TERM === 'dumb' ? '\n' : ''));
     }
 
     function write(text, stream = stderr) {
@@ -28,7 +37,9 @@ export function terminal(onCorrection) {
 
     function start(_text, key) {
         if (editing || key.ctrl || key.name === 'return' || key.name === 'enter') return;
+        const pending = processing;
         clear();
+        processing = pending;
         editing = Promise.withResolvers();
         stderr.write('\n');
         input.prompt();
@@ -38,6 +49,7 @@ export function terminal(onCorrection) {
         editing?.resolve();
         editing = undefined;
         for (const { stream, text } of queue.splice(0)) stream.write(text);
+        if (processing !== undefined) showProcessing(processing);
     }
 
     if (input) {
@@ -63,11 +75,7 @@ export function terminal(onCorrection) {
 
     return {
         write, clear,
-        processing(tag) {
-            if (!stderr.isTTY || editing || processing || process.env.TERM === 'dumb') return;
-            processing = true;
-            stderr.write(label('[processing]', 'cyan') + ' ' + tag);
-        },
+        processing: showProcessing,
         async wait() { while (editing) await editing.promise; },
         close() { clear(); if (input) input.close(); },
     };

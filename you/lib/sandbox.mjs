@@ -11,12 +11,12 @@ export async function runPython(code, signal, workspace) {
     const home = await realpath(homedir());
     if (home === '/') throw Error('Refusing to mount / as home');
     const args = [
-        '--unshare-all', '--unshare-user', '--disable-userns', '--die-with-parent',
+        '--unshare-all', '--unshare-user', '--die-with-parent',
         '--new-session', '--cap-drop', 'ALL', '--clearenv',
         '--ro-bind', '/usr/lib', '/usr/lib', '--symlink', 'usr/lib', '/lib',
         '--ro-bind', '/usr/lib64', '/usr/lib64', '--symlink', 'usr/lib64', '/lib64',
         '--ro-bind', python, python, '--ro-bind', bootstrap, '/runner.py',
-        '--size', String(32 << 20), '--tmpfs', '/tmp',
+        '--tmpfs', '/tmp',
         '--ro-bind', home, home, '--setenv', 'HOME', home,
         '--chdir', workspace ? '/workspace' : '/tmp',
     ];
