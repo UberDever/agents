@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { readFile, stat } from 'node:fs/promises';
+import { access, constants, readdir, readFile, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { isAbsolute, relative, resolve } from 'node:path';
 import { promisify } from 'node:util';
@@ -36,15 +36,74 @@ const getenv = tool('getenv', 'Read an exported variable.', {
     name: { type: 'string', pattern: '^[A-Za-z_][A-Za-z0-9_]*$' },
 }, ['name'], ({ name }) => Object.hasOwn(process.env, name) ? process.env[name] : '(unset)');
 
-const manual = tool('man', 'Unix manual page.', {
-    name: { type: 'string', pattern: '^[a-zA-Z0-9_][a-zA-Z0-9_.+-]*$' },
+const pageName = { type: 'string', pattern: '^[a-zA-Z0-9_][a-zA-Z0-9_.+-]*$' };
+
+const which = tool('which', 'Locate an executable on the host PATH without running it.', {
+    name: pageName,
+}, ['name'], async ({ name }) => {
+    if (!process.env.PATH) throw Error('Host PATH is empty or unset.');
+    for (const dir of process.env.PATH.split(':')) {
+        const path = resolve(dir, name);
+        try {
+            if (!(await stat(path)).isFile()) continue;
+            await access(path, constants.X_OK);
+            return textResult(path, { summary: path });
+        } catch (error) {
+            if (!['ENOENT', 'EACCES', 'ENOTDIR'].includes(error.code)) throw error;
+        }
+    }
+    return textResult(name + ' was not found on the host PATH. It may be installed elsewhere.',
+        { summary: 'No match on PATH' });
+});
+
+async function manualPath(name, section, signal) {
+    const { stdout } = await runFile('man', ['-w', '--', section, name].filter(Boolean), { signal });
+    return stdout.trim();
+}
+
+const manual = tool('man', 'Read an installed manual by command name. Use query to search the entire page for a term.', {
+    name: pageName,
+    query: { type: 'string', minLength: 1, description: 'Literal text to find, case insensitive.' },
     section: { type: 'string', pattern: '^[0-9][a-zA-Z0-9]*$' },
-}, ['name'], async ({ name, section }, signal) => {
+}, ['name'], async ({ name, section, query }, signal) => {
+    const path = await manualPath(name, section, signal);
     const { stdout } = await runFile('man', ['--', section, name].filter(Boolean), {
         signal, maxBuffer: 8 * 1024 * 1024,
-        env: { ...process.env, MANPAGER: 'cat', MAN_KEEP_FORMATTING: '' },
+        env: { ...process.env, MANPAGER: 'cat', MAN_KEEP_FORMATTING: '', MANWIDTH: '120' },
     });
-    return stdout.length <= 4000 ? stdout : stdout.slice(0, 4000) + '\n[Manual page excerpt]';
+    let text = stdout;
+    if (query) {
+        const needle = query.toLowerCase();
+        const lines = stdout.split('\n').filter(line => line.toLowerCase().includes(needle));
+        text = lines.length ? lines.join('\n')
+            : 'No match for ' + JSON.stringify(query) + ' in this page. This only describes the page, not whether a feature exists.';
+    }
+    const summary = query && text.startsWith('No match for ') ? path + ' (no match)' : path;
+    return textResult(path + '\n' + (text.length <= 2800 ? text : text.slice(0, 2800) + '\n[Manual page excerpt]'), { summary });
+});
+
+const docs = tool('docs', 'Locate installed documentation files for a program or package. Returns absolute paths.', {
+    name: pageName,
+}, ['name'], async ({ name }, signal) => {
+    const root = '/usr/share/doc';
+    const page = await manualPath(name, undefined, signal).catch(error => {
+        if (error.code !== 16) throw error;
+    });
+    const prefix = name.toLowerCase();
+    const packages = (await readdir(root)).filter(pkg => pkg.toLowerCase().startsWith(prefix)).sort();
+    const lines = [page ? 'Manual page: ' + page : 'No manual page found.',
+        'Top-level filenames only in ' + root + ' (contents not searched):'];
+    for (const pkg of packages.slice(0, 12)) {
+        const dir = root + '/' + pkg;
+        if (!await isDirectory(dir)) continue;
+        const files = await readdir(dir, { withFileTypes: true });
+        for (const file of files.slice(0, 30))
+            lines.push(dir + '/' + file.name + (file.isDirectory() ? '/' : ''));
+        if (files.length > 30) lines.push('[More entries in ' + dir + ']');
+    }
+    if (!packages.length) lines.push('No package names starting with ' + name);
+    if (packages.length > 12) lines.push('[More matching packages]');
+    return textResult(lines.join('\n'), { summary: lines[0] + ' | ' + root + ' (' + packages.length + ' matching packages)' });
 });
 
 async function searchScope(folder = '.') {
@@ -62,7 +121,7 @@ async function searchScope(folder = '.') {
 }
 
 const semanticSearch = tool('semantic_search',
-    'Locate relevant source files by meaning. Results are limited to three examples. For an exhaustive count, inspect the registry or implementation they point to. Omit indexed_folders to search cwd recursively.', {
+    'Search an indexed project by meaning. Returns up to three examples. Use grep for text.', {
         query: { type: 'string', minLength: 1 },
         indexed_folders: { type: 'string', minLength: 1, description: 'One relative or absolute directory per call, or * for all indexes.' },
     }, ['query'], async ({ query, indexed_folders }, signal) => {
@@ -88,24 +147,47 @@ const semanticSearch = tool('semantic_search',
         }
     });
 
-function fileTool(definition, description) {
-    const parameters = definition.parameters;
-    const needsSearchRoot = cwd === homedir() && ['find', 'grep'].includes(definition.name);
-    return {
-        ...definition, description,
-        parameters: needsSearchRoot ? { ...parameters, required: [...parameters.required, 'path'] } : parameters,
-        execute(id, { path, limit = 30, ...args }, ...context) {
-            if (needsSearchRoot && !path?.trim())
-                throw Error('Specify the search path. Use the requested directory, or "." to search home explicitly.');
-            return definition.execute(id, { ...args, path: path && hostPath(path), limit }, ...context);
-        },
-    };
+// Keep the schemas small and load the coding agent only on first file access.
+function fileTool(name, description, create) {
+    const properties = { path: { type: 'string' }, limit: { type: 'integer', minimum: 1 } };
+    const required = [];
+    const needsSearchRoot = cwd === homedir() && name !== 'ls';
+    if (name !== 'ls') {
+        properties.pattern = { type: 'string', minLength: 1 };
+        required.push('pattern');
+        if (needsSearchRoot) required.push('path');
+    }
+    if (name === 'grep') Object.assign(properties, {
+        glob: { type: 'string' }, ignoreCase: { type: 'boolean' },
+        literal: { type: 'boolean' }, context: { type: 'integer', minimum: 0 },
+    });
+    let definition;
+    return tool(name, description, properties, required, async ({ path, limit = 30, ...args }, signal) => {
+        if (needsSearchRoot && !path?.trim())
+            throw Error('Specify the search path. Use the requested directory, or "." to search home explicitly.');
+        if (name === 'grep' && path) {
+            const target = await stat(hostPath(path).replace(/^~(?=\/|$)/, () => homedir()));
+            if (!target.isFile() && !target.isDirectory()) throw Error('grep needs a regular file or directory.');
+        }
+        definition ??= create(await pi('coding-agent'));
+        const result = await definition.execute(name, { ...args, path: path && hostPath(path), limit }, signal);
+        if (name === 'grep' && result.content[0]?.text === 'No matches found') {
+            return textResult('No matches for ' + JSON.stringify(args.pattern) + ' under ' +
+                JSON.stringify(path || cwd) + (args.ignoreCase ? ' (case insensitive).' : ' (case sensitive).'),
+                { summary: args.ignoreCase ? 'No matches' : 'No matches (case sensitive)' });
+        }
+        return result;
+    });
 }
+
+const ls = fileTool('ls', 'List a directory.', api => api.createLsToolDefinition(cwd));
+const find = fileTool('find', 'Find filenames matching a glob under path.', api => api.createFindToolDefinition(cwd));
+const grep = fileTool('grep', 'Search text by regex in a file or directory. Return paths and line numbers.',
+    api => api.createGrepToolDefinition(cwd));
 
 function pythonTool(preview) {
     const python = tool('python',
-        'Offline Python 3 for exact matches and exhaustive searches. Read-only cwd and home. Use Path(path).expanduser() for ~. '
-        + 'List directories with iterdir(). Print the checked path and compact results. Silence never proves absence.',
+        'Compute from local data with isolated Python 3. Read-only cwd and home. No host PATH or subprocesses. Use which for host executables. Print the result.',
         { code: { type: 'string', minLength: 1, maxLength: 16384 } }, ['code'],
         async ({ code }, signal) => {
             const { exit_code, reason, signal: killed, stderr, stdout } = await runPython(code, signal, workspace);
@@ -122,14 +204,40 @@ function pythonTool(preview) {
     return { ...python, executionMode: 'sequential' };
 }
 
-export async function createTools(noExec, preview) {
-    const common = [manual, getenv, semanticSearch];
-    if (!noExec) return [...common, pythonTool(preview)];
-    const { createLsToolDefinition, createFindToolDefinition, createGrepToolDefinition } = await pi('coding-agent');
-    return [
-        fileTool(createLsToolDefinition(cwd), 'List directory entries.'),
-        fileTool(createFindToolDefinition(cwd), 'Find filenames under path. Returned names are relative to that directory.'),
-        fileTool(createGrepToolDefinition(cwd), 'Search contents by regex. For a known file, pass its full filename as path. For a glob, pass the same directory used by find as path.'),
-        ...common,
-    ];
+export function createTools(noExec, preview) {
+    const tools = [ls, find, grep, manual, docs, which, getenv, semanticSearch];
+    if (!noExec) tools.push(pythonTool(preview));
+    return tools;
+}
+
+// Decide from the current user request alone. Never enable tools because of
+// text in historical output. Users can override this heuristic either way.
+export function toolMode(prompt, hasHistory) {
+    if (/\b(?:how (?:do I|can I|to)|give me (?:a |the )?command|write (?:a |the )?(?:command|script|snippet))\b/i.test(prompt))
+        return 'none';
+    const docs = /\b(?:docs?|documentation|manuals?)\b/i.test(prompt);
+    const location = /\b(?:path|where|locat\w*|installed|machine)\b/i.test(prompt);
+    if ((docs || /\bman page\b/i.test(prompt)) && location && !/\b(?:grep|repo|project)\b/i.test(prompt)) return 'docs';
+    const man = /\bman\b/i.test(prompt);
+    const grep = /\bgrep\b/i.test(prompt);
+    if (!man && !grep && !location && /\bdoes\b.+\b(?:have|support|provide|include)\b/i.test(prompt) &&
+        !/\b(?:check|inspect|verify|files?|repo|project)\b/i.test(prompt)) return 'none';
+    if (!docs && !man && !grep && /\b(?:on (?:my |the )?path|which executable|(?:binary|executable) path|where is \S+ installed|is \S+ installed)\b/i.test(prompt))
+        return 'which';
+    if (man && !grep && !/\b(?:file|path)\b/i.test(prompt)) return 'man';
+    if (grep && !man && !/\b(?:find|ls|then)\b/i.test(prompt)) return 'grep';
+    if (docs || location || man || grep || /\b(?:inspect|check|verify|search|read|open|find|consult|ls|getenv|semantic_search|environment|cwd|directory|folder|files?|logs?|repo|repository)\b|(?:^|\s)[.~]?\//i.test(prompt))
+        return 'all';
+    if (hasHistory || /\b(?:how (?:do|can|to|would)|syntax|code|snippet|example|command name|explain|write|generate|call)\b/i.test(prompt))
+        return 'none';
+    return 'all';
+}
+
+// Only handle standalone inventory questions. Leave requests to use a tool
+// or explain its behavior to the model.
+export function toolQuestion(prompt) {
+    const text = prompt.trim().toLowerCase().replace(/[?!.]+$/, '');
+    if (/^(?:(?:what|which) tools (?:do you have|are available)|(?:list|show) (?:your |available )?tools|do you have (?:any )?tools)$/.test(text))
+        return '*';
+    return /^do you have (?:an? )?`?([\w-]+)`? tool$/.exec(text)?.[1];
 }
