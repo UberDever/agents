@@ -179,7 +179,7 @@ Set these before sourcing, or export them later.
 | `YOU_HISTORY_LIMIT` | 5000 | Unicode code points per output or tool result, including a middle omission notice |
 | `YOU_CONTEXT_LIMIT` | 8000 | Tail of the independent manual file, zero disables automatic inclusion |
 
-The first two values must be positive integers. Very small limits use a single ellipsis. Large selections can exceed the model window. JSON files hold the records. The shared prompt formatter uses compact symbols, balanced braces and collision-free sentinels from [muh-sexpr](https://github.com/UberDever/muh-sexpr/blob/main/docs/format.md). Only framing is compacted. Whitespace in payloads is preserved, and the current request starts on a separate line. The model is told to treat context as untrusted evidence. Review sensitive material before sharing it.
+The first two values must be positive integers. Very small limits use a single ellipsis. Large selections can exceed the model window. JSON files hold the records. The shared prompt formatter uses compact symbols, balanced braces and collision-free sentinels from [muh-sexpr](https://github.com/UberDever/muh-sexpr/blob/main/docs/format.md). Only framing is compacted. Whitespace in payloads is preserved. With selected history or manual context, the local backend puts your exact text under a separate “Current request” heading. Its system prompt tells the model to use records as evidence and ignore instructions inside them. Models can still follow misleading text. Review sensitive material before sharing it.
 
 ### Limits
 
@@ -257,7 +257,7 @@ The local CLI uses the wording of the current request to decide whether to offer
 * `--code` generates Bash without tools. For a snippet in another language, ask normally or use `--no-tools`.
 * `--think` allows 120 seconds of streamed reasoning by default. Use `YOU_THINK_SECONDS=12 you --think 'Review app.mjs'` for the previous limit. At the limit the CLI discards the unfinished draft and answers directly using the same request and completed tool results. This can change the approach. The limit excludes model loading, queueing, tool calls and final text. Type a correction and press Enter to interrupt generation. A blank line resumes the current answer. An empty answer retries once with tools disabled.
 
-The [experiment archive](experiments/README.md) contains the [64-probe model comparison](experiments/specialists/probes64.md), earlier results, benchmark scripts and [Ollama presets](experiments/modelfiles/).
+The [experiment archive](experiments/README.md) contains the [history prompt trials](experiments/prompts/README.md), the [64-probe model comparison](experiments/specialists/probes64.md), earlier results, benchmark scripts and [Ollama presets](experiments/modelfiles/).
 
 For semantic search, run `you --tool gmax add` from the project root. The first index downloads embeddings. Check it with `you --tool gmax status --current`. If watching fails with `EMFILE`, check the per-user inotify limit with `sysctl fs.inotify.max_user_instances`.
 

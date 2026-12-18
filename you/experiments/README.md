@@ -4,6 +4,7 @@ Each report sits alongside its raw logs. The recorded suites use different promp
 
 | Experiment | Recorded requests | Runner |
 |---|---:|---|
+| [Selected history, prompt variants and archive verification](prompts/README.md) | 228 | [compare.py](prompts/compare.py) and [offline scoring](prompts/report.py) |
 | [Focused lookups after the CLI fixes](specialists/probes64.md#lookup-replay) | 6 | [run.py](specialists/run.py) |
 | [64 probes per model](specialists/probes64.md) | 192 | [run.py](specialists/run.py) and [offline comparison](specialists/compare64.py) |
 | [Two rounds of 4B specialists](specialists/README.md) | 72 | [run.py](specialists/run.py) |
