@@ -15,14 +15,14 @@ Neither model solved the sigil count through Python. Gemma read the Go file and 
 
 ## Method
 
-The [runner](run.py) used the original ten prompts, fixtures and strict checks from [bench.py](../../bench.py), with thinking off and a 240-second limit. Each model ran separately. The order of CLI and Python alternated across tasks.
+The [runner](run.py) used the original ten prompts, fixtures and strict checks from [bench.py](../bench.py), with thinking off and a 240-second limit. Each model ran separately. The order of CLI and Python alternated across tasks.
 
 - CLI used regular chat and plain `--code` for grep.
 - Python used `--code python` on all ten tasks. The [benchmark](execute.mjs) extracted the quoted heredoc and ran only the Python body in Bubblewrap. It scored stdout directly. The benchmark never ran a generated shell command.
 - The second prompt explicitly applied output requirements to the program's stdout. It helped Gemma but hurt Qwen. The CLI keeps the first prompt and rejects bare Python answers before printing. That validation was added after the initial pass. Both passes used the same answer checks.
 
-Raw results for [Qwen](9b.jsonl), [Gemma](e4b.jsonl), [revised Qwen](9b-revised.jsonl) and [revised Gemma](e4b-revised.jsonl) include generated scripts. To repeat, use a fresh output filename.
+Raw results for [Qwen](9b.jsonl), [Gemma](e4b.jsonl), [revised Qwen](9b-revised.jsonl) and [revised Gemma](e4b-revised.jsonl) include generated scripts. To repeat, run from `you/experiments` and use a fresh output filename.
 
 ```bash
-env -i PATH=/usr/bin:/bin LANG=C.UTF-8 python3 -B benchmarks/python/run.py you-qwen3.5:9b /tmp/you-python-9b.jsonl
+env -i PATH=/usr/bin:/bin LANG=C.UTF-8 python3 -B python/run.py you-qwen3.5:9b /tmp/you-python-9b.jsonl
 ```

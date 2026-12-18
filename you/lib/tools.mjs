@@ -61,9 +61,32 @@ async function manualPath(name, section, signal) {
     return stdout.trim();
 }
 
+// A flag and its description often occupy different lines of one entry.
+function manualMatches(page, query) {
+    const term = query.trim().replace(/\s+/g, ' ');
+    if (!term) return '';
+    const shortFlag = /^-[a-zA-Z0-9]$/.test(term);
+    const pattern = shortFlag ? new RegExp('(?<![\\w-])' + term + '(?![\\w-])')
+        : new RegExp(term.split(' ').map(RegExp.escape).join('\\s+'), 'i');
+    const matches = [];
+    for (const entry of page.split(/\n(?:[ \t]*\n|(?=[ \t]*--?[a-zA-Z0-9]))/)) {
+        const match = pattern.exec(entry);
+        if (!match) continue;
+        // Keep the hit visible even in a long section with no blank lines.
+        let start = Math.max(0, match.index - 1000);
+        if (start) {
+            const nextLine = entry.indexOf('\n', start) + 1;
+            if (nextLine && nextLine <= match.index) start = nextLine;
+        }
+        const end = match.index + match[0].length + 1000;
+        matches.push((start ? '…\n' : '') + entry.slice(start, end) + (end < entry.length ? '…' : ''));
+    }
+    return matches.join('\n\n');
+}
+
 const manual = tool('man', 'Read an installed manual by command name. Use query to search the entire page for a term.', {
     name: pageName,
-    query: { type: 'string', minLength: 1, description: 'Literal text to find, case insensitive.' },
+    query: { type: 'string', minLength: 1, description: 'Literal text to find. Only short flags are case sensitive.' },
     section: { type: 'string', pattern: '^[0-9][a-zA-Z0-9]*$' },
 }, ['name'], async ({ name, section, query }, signal) => {
     const path = await manualPath(name, section, signal);
@@ -73,10 +96,8 @@ const manual = tool('man', 'Read an installed manual by command name. Use query 
     });
     let text = stdout;
     if (query) {
-        const needle = query.toLowerCase();
-        const lines = stdout.split('\n').filter(line => line.toLowerCase().includes(needle));
-        text = lines.length ? lines.join('\n')
-            : 'No match for ' + JSON.stringify(query) + ' in this page. This only describes the page, not whether a feature exists.';
+        text = manualMatches(stdout, query) ||
+            'No match for ' + JSON.stringify(query) + ' in this page. This only describes the page, not whether a feature exists.';
     }
     const summary = query && text.startsWith('No match for ') ? path + ' (no match)' : path;
     return textResult(path + '\n' + (text.length <= 2800 ? text : text.slice(0, 2800) + '\n[Manual page excerpt]'), { summary });

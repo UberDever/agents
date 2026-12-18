@@ -33,7 +33,7 @@ One observation per case and configuration. Count timed-out attempts as failures
 
 ## Method
 
-The tests in `bench.py` score strict final answers. The three grep cases use static token checks, including explicit filename flags. For the omitted pattern, assume a placeholder and exclusion of .c and .h. The Tkinter case checks Python syntax, Tk, Button, a layout call and mainloop. It cannot verify visual centering. The runner never evaluates generated commands. Python inspection calls run through the normal sandbox. Host tools such as GrepMax can still see the local indexes. A correct answer alone does not establish that the model inspected every source.
+The tests in [bench.py](../bench.py) score strict final answers. The three grep cases use static token checks, including explicit filename flags. For the omitted pattern, assume a placeholder and exclusion of .c and .h. The Tkinter case checks Python syntax, Tk, Button, a layout call and mainloop. It cannot verify visual centering. The runner never evaluates generated commands. Python inspection calls run through the normal sandbox. Host tools such as GrepMax can still see the local indexes. A correct answer alone does not establish that the model inspected every source.
 
 - A uses the installed model defaults with temperature zero in code mode.
 - B adds instructions to check contents, compute counts, preserve literals, stop after answering, and supply placeholders for missing arguments.
@@ -49,6 +49,8 @@ A synthetic replay with eight long Python scripts and distinct results retained 
 
 ## Repeat the combined runs
 
+Run from `you/experiments` using fresh output filenames. The current CLI and default 8K preset differ from the original 16K run.
+
 ```bash
 python3 bench.py --model you-qwen3.5:4b --timeout 45 --output run.jsonl
 python3 bench.py --model you-qwen3.5:4b --timeout 45 --think --output think.jsonl omitted template grep
@@ -60,6 +62,6 @@ F matched A on total passes. It gained names and files and lost challenge and co
 
 D had one more pass than A, with higher latency. This small, unseeded comparison cannot establish a lasting accuracy gain. Every A–F build and project classification answer failed. Only E answered 87 on the sigil question. A and F hit tool-call XML parsing errors on it.
 
-Each JSONL file contains the prompts, flags, outputs and tool names for its run. A–E were measured from isolated copies of the original implementation. The commands above rerun F and G with fresh fixtures.
+Each JSONL file contains the prompts, flags, outputs and tool names for its run. A–E were measured from isolated copies of the original implementation. The commands above use the F and G case selections with fresh fixtures and the current CLI.
 
 All three G cases started thinking, timed out at 45 seconds and produced no final answer or usage report. Zero reported tokens here means no completed response. No A–F variant passed a grep command case either.

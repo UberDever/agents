@@ -73,14 +73,14 @@ In the first terminal, install the default model.
 
 ```sh
 node app.mjs --tool ollama pull qwen3.5:4b &&
-  node app.mjs --tool ollama create you-qwen3.5:4b -f Modelfile.qwen3.5-4b
+  node app.mjs --tool ollama create you-qwen3.5:4b -f experiments/modelfiles/Modelfile.qwen3.5-4b
 ```
 
 Optionally install the fast alternative.
 
 ```sh
 node app.mjs --tool ollama pull qwen3:1.7b &&
-  node app.mjs --tool ollama create you-qwen3:1.7b -f Modelfile.qwen3-1.7b
+  node app.mjs --tool ollama create you-qwen3:1.7b -f experiments/modelfiles/Modelfile.qwen3-1.7b
 ```
 
 ### Bash activation
@@ -247,12 +247,13 @@ The local CLI uses the wording of the current request to decide whether to offer
 
 * `--list-tools` shows the available tools without contacting a model. Use `--no-exec` to remove Python while keeping file searches, manual pages and environment lookups.
 * Ask whether a program supports a feature for a direct answer. Ask whether it is on your `PATH` for a local check. The `which` tool searches the CLI's inherited `PATH` without executing the program. It cannot see shell aliases or functions. The Python sandbox has its own environment and cannot start subprocesses.
-* A targeted request for `grep`, `man` or documentation paths normally gets just that tool. The CLI asks for an answer after a successful lookup. Use `--tools` for searches involving multiple sources. The `man` tool can search the whole rendered page for a literal term and reports the source path. The `docs` tool checks `man -w` and lists top-level files under matching package names in `/usr/share/doc`. A missing match only describes the source searched.
+* A targeted request for `grep`, `man` or documentation paths normally gets just that tool. After a successful lookup the CLI asks for the requested answer format. You can ask for a value alone or include its source path. Use `--tools` for searches involving multiple sources.
+* The `man` tool searches the rendered page for literal text across wrapped lines and keeps option names with their descriptions. Short flags such as `-l` and `-L` are case sensitive. The tool includes the manual path in its evidence. The `docs` tool checks `man -w` and lists top-level files under matching package names in `/usr/share/doc`. A missing match only describes the source searched.
 * Python runs in Bubblewrap with read-only access to the current directory and home, including hidden files and credentials. File tools run on the host. Use `--no-tools` to prevent inspection. Selected history and manual context still go to the model.
 * `--code` generates Bash without tools. For a snippet in another language, ask normally or use `--no-tools`.
 * `--think` allows 12 seconds of streamed reasoning by default. Change it with `YOU_THINK_SECONDS=60 you --think 'Review app.mjs'`. At the limit the CLI discards the unfinished draft and answers directly using the same request and completed tool results. This can change the approach. The limit excludes model loading, queueing, tool calls and final text. Type a correction and press Enter to interrupt generation. A blank line resumes the current answer. An empty answer retries once with tools disabled.
 
-[Earlier benchmarks](benchmarks/README.md) found frequent errors even with relevant tool results. For a short comparison with synthetic terminal history, run `/opt/you/node/bin/node bench-followups.mjs you-qwen3.5:4b` from this directory. The script prints timings and answers. It checks for the function name only, so review the full answers as well.
+The [experiment archive](experiments/README.md) contains the [64-probe model comparison](experiments/specialists/probes64.md), earlier results, benchmark scripts and [Ollama presets](experiments/modelfiles/).
 
 For semantic search, run `you --tool gmax add` from the project root. The first index downloads embeddings. Check it with `you --tool gmax status --current`. If watching fails with `EMFILE`, check the per-user inotify limit with `sysctl fs.inotify.max_user_instances`.
 
@@ -260,4 +261,4 @@ For semantic search, run `you --tool gmax add` from the project root. The first 
 
 Run `/opt/you/node/bin/node --test` from this directory. The suite needs tmux, the local Pi dependencies and working Bubblewrap user namespaces. It uses isolated tmux sockets, interactive Bash and mock inference.
 
-With Ollama running, use `LLM_MODEL=you-qwen3.5:4b /opt/you/node/bin/node bench-history.mjs` to compare compact JSON and compact muh-sexpr. In one four-question run, both formats produced four exact answers and identical prompt token counts (144, 142, 144 and 151). The questions share one synthetic history, so results may differ on other workloads.
+For live checks of history selection and token counts, see the [history experiments](experiments/README.md#history-experiments).

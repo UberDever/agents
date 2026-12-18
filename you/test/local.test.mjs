@@ -49,6 +49,19 @@ test('bare history range preserves apostrophes and sends the same prompt as -i',
     assert.equal(input(0).messages.at(-1).content[0].text, '1..');
 });
 
+test('specialist benchmark sends the default 4B sampling settings to other tags', t => {
+    const baseline = mockOllama(t, { content: 'ok' });
+    const candidate = mockOllama(t, { content: 'ok' },
+        { LLM_MODEL: 'you-bench-smeagle:4b' });
+    const prompt = 'How do I take a square root in Lua?';
+    baseline.run(prompt);
+    candidate.run(prompt);
+    const request = candidate.input(0);
+    assert.equal(request.temperature, 0);
+    assert.equal(request.reasoning_effort, 'none');
+    assert.deepEqual(request, { ...baseline.input(0), model: 'you-bench-smeagle:4b' });
+});
+
 test('thinking budget continues the same user request once without thinking', t => {
     const { run, input } = mockOllama(t, { reasoning_content: 'partial' }, { YOU_THINK_SECONDS: '0.0000001' });
     const result = run('--think', 'Write a sorting function in Python');
@@ -186,12 +199,61 @@ echo 'Needle in the final paragraph'
     assert.doesNotMatch(JSON.stringify(result), /00000/);
 });
 
+test('manual lookup keeps a matching option with its wrapped description', async t => {
+    const dir = mkdtempSync(join(tmpdir(), 'you-man-'));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    t.mock.property(process, 'env', { ...process.env, PATH: dir + ':/usr/bin:/bin' });
+    writeFileSync(dir + '/man', `#!/bin/sh
+if [ "$1" = "-w" ]; then echo /docs/example.1.gz; exit; fi
+cat <<'EOF'
+       -l, --lines
+              print the newline counts
+       -L, --max-line-length
+              print the maximum
+              display width
+
+       -w, --words
+              print the word counts
+EOF
+`, { mode: 0o700 });
+    const man = createTools(false).find(tool => tool.name === 'man');
+    const search = async query => (await man.execute('call', { name: 'example', query })).content[0].text;
+    for (const query of ['display width', 'MAXIMUM display', '--max-line-length', '-L']) {
+        const result = await search(query);
+        assert.match(result, /\/docs\/example\.1\.gz/);
+        assert.match(result, /-L, --max-line-length\s+print the maximum\s+display width/);
+        assert.doesNotMatch(result, /--lines|--words/);
+    }
+    const lines = await search('-l');
+    assert.match(lines, /--lines/);
+    assert.doesNotMatch(lines, /--max-line-length/);
+    assert.match(await search('a.*b'), /No match/);
+});
+
+test('focused lookups preserve the requested format without adding source paths', t => {
+    const { run, input, dir } = mockOllama(t, { tool_calls: [
+        { index: 0, id: 'tool1', type: 'function', function: { name: 'man', arguments: '{"name":"example","query":"width"}' } },
+    ] });
+    writeFileSync(dir + '/man', `#!/bin/sh
+if [ "$1" = "-w" ]; then echo /docs/example.1.gz; exit; fi
+echo '  -L, --max-line-length'
+echo '      print maximum display width'
+`, { mode: 0o700 });
+    const prompt = 'Use man example to look up display width. Return only the long option.';
+    run(prompt);
+    const { messages } = input(1);
+    assert.ok(!input(1).tools?.length);
+    assert.ok(JSON.stringify(messages).includes(prompt));
+    assert.doesNotMatch(JSON.stringify(messages), /(?:report|include) exact paths/i);
+    assert.match(JSON.stringify(messages.at(-1)), /requested format/i);
+});
+
 test('tool selection distinguishes requests for syntax, system documentation and file inspection', () => {
     assert.equal(toolMode('could you grep for lua help', true), 'grep');
     assert.equal(toolMode('where lua documentation is located on this machine?', true), 'docs');
     assert.equal(toolMode('I need a file path for this, not man page', true), 'docs');
     assert.equal(toolMode('How do I grep for text in a file?', false), 'none');
-    assert.equal(toolMode("I want to extract all encounters of string '42' in the file handover.md", false), 'all');
+    assert.equal(toolMode("I want to extract all encounters of string '42' in the file README.md", false), 'all');
 });
 
 test('program capability questions use knowledge even after failed local searches', t => {

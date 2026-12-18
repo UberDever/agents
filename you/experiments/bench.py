@@ -11,7 +11,7 @@ import subprocess
 import tempfile
 import time
 
-APP = Path(__file__).resolve().with_name("app.mjs")
+APP = Path(__file__).resolve().parents[1] / "app.mjs"
 NODE = "/opt/you/node/bin/node"
 FILES = {
     "bin/inxi": "", "bin/iconv": "", "bin/id": "", "bin/ipcs": "", "bin/i386": "",

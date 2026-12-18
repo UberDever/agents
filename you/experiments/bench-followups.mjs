@@ -28,7 +28,7 @@ try {
     for (const [i, prompt] of questions.entries()) {
         if (i) writeFileSync(join(home, i + '.json'), JSON.stringify(history[i - 1]));
         const start = performance.now();
-        const result = spawnSync(process.execPath, [join(import.meta.dirname, 'app.mjs'),
+        const result = spawnSync(process.execPath, [join(import.meta.dirname, '../app.mjs'),
             ...(i ? ['-i', '1..'] : []), prompt], {
             encoding: 'utf8', cwd: home, timeout: 60000,
             env: { HOME: home, PATH: '/usr/bin:/bin', YOU_HISTORY: home, LLM_MODEL: model },

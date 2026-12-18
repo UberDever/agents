@@ -1,6 +1,6 @@
 // Feed only synthetic data to a running Ollama server.
-import { formatRequest } from './lib/request.mjs';
-import { url } from './lib/runtime.mjs';
+import { formatRequest } from '../lib/request.mjs';
+import { url } from '../lib/runtime.mjs';
 
 const model = process.env.LLM_MODEL || 'qwen3:1.7b';
 const entries = [
