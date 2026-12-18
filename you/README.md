@@ -4,7 +4,7 @@ Turn a Bash session in tmux into numbered history. Use `ctx` to retrieve command
 
 ## Setup
 
-These instructions target x86-64 Debian 13 or Devuan 6 with Bash 5.2, `promptvars` enabled and tmux 3.5a. No changes to tmux configuration are needed.
+These instructions target x86-64 Debian 13 or Devuan 6 with Bash 5.2, `promptvars` enabled and tmux 3.5a. No changes to tmux configuration are needed. On tmux 3.2, capture strips trailing spaces from each line because tmux pads joined rows.
 
 ### Checkout and prerequisites
 
@@ -184,7 +184,7 @@ The first two values must be positive integers. Very small limits use a single e
 ### Limits
 
 * Bash PS0 snapshots the rendered command and cursor row. The first PROMPT_COMMAND hook checks that command at its original row before taking output through the current cursor. Existing prompt text and hooks stay in place. Capture uses the visible pane and 32 previous rows for command lookup, then the output span. Bash history settings can suppress duplicates without affecting capture.
-* The pane shows rendered text. Tab expansion, editing, carriage returns and cursor movements can change it. Background output can interleave with foreground results. Full-screen alternate buffers disappear on return. A successful standalone `clear` that returns the cursor to the top left records empty output. A lost boundary after a compound command such as `echo before; clear`, resize, scrollback eviction or very long input yields an incomplete record and `ctx -o` fails. Empty output and missing final newlines are preserved for ordinary commands.
+* The pane shows rendered text. Tab expansion, editing, carriage returns and cursor movements can change it. Background output can interleave with foreground results. Full-screen alternate buffers disappear on return. A successful standalone `clear` that returns the cursor to the top left records empty output. Some tmux versions preserve cleared lines in scrollback. A lost boundary after a compound command, resize, scrollback eviction or very long input yields an incomplete record and `ctx -o` fails. Empty output and missing final newlines are preserved for ordinary commands.
 * Use one foreground assistant call per submission for structured history. Only the first call can claim its parent. Interrupted calls may have no final answer or an unknown tool status. Local tool status is 0 for success or 1 for an error. Replacing the prompt hooks after activation can break recording.
 
 ### Rollback

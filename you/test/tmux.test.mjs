@@ -61,6 +61,18 @@ PROMPT_COMMAND+=('echo "$YOU_HISTORY" > "$HOME/dir"; echo ready > "$HOME/ready"'
     return { dir, entry, run, read, screen, home };
 }
 
+test('repeated ls captures each listing without a boundary warning', async t => {
+    const { run, entry, screen, home } = await shell(t, 'cd "$HOME"; alias ls="ls --color=auto"');
+    writeFileSync(join(home, 'sample'), '');
+    for (const id of [1, 2]) {
+        await run('ls');
+        assert.equal(entry(id).command, 'ls');
+        assert.match(entry(id).output, /\bsample\b/);
+        assert.equal(entry(id).incomplete, undefined);
+    }
+    assert.doesNotMatch(screen(), /ctx: incomplete/);
+});
+
 test('Bash boundaries, status, redraws, multiline, pipelines and cleanup', async t => {
     const { run, screen, dir, entry, read } = await shell(t);
     assert.match(screen(), /custom\$ @1 > /);
@@ -104,11 +116,19 @@ test('standalone clear records empty output, but a lost boundary still warns', a
     assert.equal(read('status'), '0\n');
     assert.equal(read('result'), '');
     await run('echo before; clear; echo after');
-    assert.match(screen(), /ctx: incomplete @4/);
-    assert.ok(entry(4).incomplete);
-    assert.equal(entry(4).output, '');
+    // Some tmux versions move the cleared rows into scrollback.
+    if (entry(4).incomplete) {
+        assert.match(screen(), /ctx: incomplete @4/);
+        assert.equal(entry(4).output, '');
+    } else {
+        assert.equal(entry(4).output, 'before\nafter\n');
+    }
     await run('echo recovered');
     assert.equal(entry(5).output, 'recovered\n');
+    await run('seq 20; tmux clear-history');
+    assert.match(screen(), /ctx: incomplete @6/);
+    assert.ok(entry(6).incomplete);
+    assert.equal(entry(6).output, '');
 });
 
 test('ctx -a combines command and output and separates entries without changing the last ending', async t => {

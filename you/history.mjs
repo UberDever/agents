@@ -11,19 +11,26 @@ function tmux(...args) {
 
 function capture(coords, anchor, entry) {
     const target = process.env.TMUX_PANE;
-    const [history, y, width, x, alternate] = coords.split(' ').map(Number);
+    const [history, y, width, x, alternate, version] = coords.split(' ').map(Number);
     if (!anchor || x || alternate || !Number.isInteger(history + y)) throw Error('command boundary lost');
 
-    // Address rows relative to the live history size. Read both ranges in one
-    // tmux command sequence, even if the command has scrolled off the screen.
-    const relative = offset => '#{e|-|:' + (history + offset) + ',#{history_size}}';
+    // tmux 3.2 needs numeric ranges. Reject a stale position if the pane moved.
+    const legacy = version === 32;
+    const position = '#{history_size} #{cursor_y} #{pane_width} #{alternate_on} #{cursor_x}';
+    const initial = legacy ? tmux('display-message', '-p', '-t', target, position).trim() : '';
+    const [size, end] = initial.split(' ').map(Number);
+    const relative = offset => legacy ? String(history + offset - size) : '#{e|-|:' + (history + offset) + ',#{history_size}}';
     const pane = ['capture-pane', '-p', '-J', '-t', target];
     const display = ['display-message', '-p', '-t', target];
     const separator = randomUUID() + '\n';
-    const snapshot = tmux(...display, '#{history_size} #{cursor_y} #{pane_width} #{alternate_on} #{cursor_x}', ';',
+    let snapshot = tmux(...display, position, ';',
         ...pane, '-S', relative(-32), '-E', relative(y - 1), ';',
         ...display, separator.trim(), ';',
-        ...pane, '-S', relative(y), '-E', '#{cursor_y}');
+        ...pane, '-S', relative(y), '-E', legacy ? String(end) : '#{cursor_y}');
+    if (legacy) {
+        if (!snapshot.startsWith(initial + '\n')) throw Error('command boundary changed');
+        snapshot = snapshot.replace(/ +$/gm, '');
+    }
     const [now, row, columns, alt, column] = snapshot.split('\n', 1)[0].split(' ').map(Number);
     // A successful standalone clear erases its own anchor and homes the cursor.
     // Compound commands may have lost real output and still need the warning.

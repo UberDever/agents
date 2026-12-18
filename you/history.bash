@@ -14,6 +14,7 @@ YOU_HISTORY=$(mktemp -d -- "$__you_runtime/you-XXXXXXXXXX") || return 1
 __you_owner=$BASHPID
 readonly __you_dir=$YOU_HISTORY
 : > "$__you_dir/.session"
+__you_tmux=$(tmux -V)
 __you_prompt=@1
 export YOU_HISTORY YOU_ACTIVE_ID=1
 export YOU_HISTORY_COUNT=${YOU_HISTORY_COUNT:-200} YOU_HISTORY_LIMIT=${YOU_HISTORY_LIMIT:-5000}
@@ -56,8 +57,17 @@ __you_begin() {
     local id=$YOU_ACTIVE_ID screen coords line input= marker="@$YOU_ACTIVE_ID > "
     local pending="$__you_dir/$id.pending"
     mkdir -m 700 -- "$pending" || return
-    screen=$(tmux display-message -p -t "$TMUX_PANE" '#{history_size} #{cursor_y} #{pane_width} #{cursor_x} #{alternate_on}' \; \
-        capture-pane -p -J -S -32 -E '#{cursor_y}' -t "$TMUX_PANE") || screen=
+    if [[ $__you_tmux == "tmux 3.2"* ]]; then
+        # 3.2 ignores formats in capture-pane ranges and pads joined rows.
+        coords=$(tmux display-message -p -t "$TMUX_PANE" '#{history_size} #{cursor_y} #{pane_width} #{cursor_x} #{alternate_on}')
+        local history row rest
+        read -r history row rest <<< "$coords"
+        screen=$(tmux capture-pane -p -J -S -32 -E "$((row - 1))" -t "$TMUX_PANE" | sed 's/ *$//')
+        screen="$coords 32"$'\n'$screen
+    else
+        screen=$(tmux display-message -p -t "$TMUX_PANE" '#{history_size} #{cursor_y} #{pane_width} #{cursor_x} #{alternate_on}' \; \
+            capture-pane -p -J -S -32 -E '#{cursor_y}' -t "$TMUX_PANE") || screen=
+    fi
     coords=${screen%%$'\n'*}
     while IFS= read -r line; do
         if [[ $line == *"$marker"* ]]; then
