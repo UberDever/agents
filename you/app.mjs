@@ -10,6 +10,7 @@ import { createTools, isDirectory, toolMode, toolQuestion } from './lib/tools.mj
 
 const MAX_TOOL_CALLS = 8;
 const DEFAULT_MODEL = 'you-qwen3.5:4b';
+const DEFAULT_THINK_SECONDS = 120;
 const modelId = process.env.LLM_MODEL || DEFAULT_MODEL;
 const smallQwen = /^(you-)?qwen3:1\.7b$/.test(modelId);
 // Match the 4B preset's client-side context and sampling across benchmark tags.
@@ -37,7 +38,7 @@ Options
 
 Environment
   LLM_MODEL          Override the default model (${DEFAULT_MODEL}).
-  YOU_THINK_SECONDS  Switch to direct answering after this many seconds of thinking (default 12).
+  YOU_THINK_SECONDS  Switch to direct answering after this many seconds of thinking (default ${DEFAULT_THINK_SECONDS}).
   YOU_CONTEXT        Read context from this file on each invocation.
   YOU_CONTEXT_LIMIT  Use the last N characters of context (default 8000).
 
@@ -96,7 +97,7 @@ if (listTools) {
 } else if (!prompt) usageError();
 if (think && values.short) usageError();
 
-const thinkingSeconds = Number(process.env.YOU_THINK_SECONDS || 12);
+const thinkingSeconds = Number(process.env.YOU_THINK_SECONDS || DEFAULT_THINK_SECONDS);
 if (think && (!Number.isFinite(thinkingSeconds) || thinkingSeconds <= 0))
     usageError('YOU_THINK_SECONDS must be a positive number.');
 
