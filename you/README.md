@@ -85,7 +85,7 @@ node app.mjs --tool ollama pull qwen3:1.7b &&
 
 ### Bash activation
 
-Put this block at the **end** of `~/.bashrc`, after prompt setup. Replace any previous `context.bash` or `history.bash` source line and wrapper definitions. For history alone, omit both functions. To use Codex as `you`, omit the local function and rename `you-codex` to `you`.
+Put this block at the **end** of `~/.bashrc`, after prompt setup. Replace any previous `you` shell hooks and wrapper definitions. For history alone, omit both functions. To use Codex as `you`, omit the local function and rename `you-codex` to `you`.
 
 ```bash
 if [[ $- == *i* && -n ${TMUX_PANE:-} ]]; then
@@ -189,7 +189,11 @@ The first two values must be positive integers. Very small limits use a single e
 
 ### Rollback
 
-Remove the activation block and exit the pane shell normally. Open a new shell. To keep only manual context, source `~/dev/agents/you/context.bash` and keep whichever assistant functions you want. If you keep the wrappers, keep `context.bash` sourced so it sets their paths.
+Remove the activation block and exit the pane shell normally. Open a new shell. To supply a context file without loading the history hook, pass `YOU_CONTEXT` directly to the CLI.
+
+```bash
+YOU_CONTEXT=build.log /opt/you/node/bin/node ~/dev/agents/you/app.mjs 'Why did the build fail?'
+```
 
 ## Use history in shell commands
 
@@ -210,7 +214,7 @@ ctx -a 6..8 > transcript.txt        # Command and output for each entry
 
 ## Explicit context
 
-Each interactive Bash shell creates a private temporary file when it starts without an inherited context. Subshells inherit the path. To share a context, copy the path from `echo "$YOU_CONTEXT"` and export it as `YOU_CONTEXT` in another shell.
+The history hook creates a private context file unless `YOU_CONTEXT` already points to one. Subshells inherit the path. To share a context, copy the path from `echo "$YOU_CONTEXT"` and export it as `YOU_CONTEXT` in another shell.
 
 ```bash
 ctx                       # Type or paste text, then press Ctrl+D
@@ -226,7 +230,7 @@ unset YOU_CONTEXT         # Disable
 
 Only explicit writes enter the file. Appends preserve the input exactly, including whether it ends with a newline. Each prompt includes the last `YOU_CONTEXT_LIMIT` Unicode code points (default 8000, zero disables reading). File access errors go to stderr and stop the request.
 
-With numbered history, the default manual file lives inside its owner's session directory and disappears when that shell exits, even when shared. A pre-existing external `YOU_CONTEXT` remains untouched by cleanup. Standalone `context.bash` uses the system's /tmp cleanup policy.
+The default manual file lives inside its owner's session directory and disappears when that shell exits, even when shared. A pre-existing external `YOU_CONTEXT` remains untouched by cleanup.
 
 ## Local inference
 

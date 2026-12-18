@@ -21,7 +21,18 @@ if [[ -z ${YOU_CONTEXT:-} ]]; then
     export YOU_CONTEXT="$YOU_HISTORY/manual"
     : > "$YOU_CONTEXT"
 fi
-source "$(dirname -- "${BASH_SOURCE[0]}")/context.bash"
+
+__you_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+__you_node=${YOU_NODE:-/opt/you/node/bin/node}
+[[ -x $__you_node ]] || __you_node=node
+
+ctx() {
+    if (( $# == 0 )); then
+        cat >> "${YOU_CONTEXT:?Context not initialized}"
+    else
+        "$__you_node" "$__you_root/history.mjs" "$@"
+    fi
+}
 
 __you_cleanup() {
     local status=$?
