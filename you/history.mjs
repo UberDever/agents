@@ -83,25 +83,29 @@ function main(action, ...args) {
     if (action === 'pause') return writeFileSync(join(dir, 'paused'), '');
     if (action === 'resume') return rmSync(join(dir, 'paused'), { force: true });
     const list = action === 'list';
-    const specs = list ? ids().slice(-20).map(String) : ['-o', '-c', '--json'].includes(action) ? args : [action, ...args];
+    const specs = list ? ids().slice(-20).map(String) : ['-o', '-c', '-a', '--json'].includes(action) ? args : [action, ...args];
     if (!list && !specs.length) throw Error('Expected a history reference');
     const entries = resolveHistory(specs);
     if (action === '--json') return console.log(JSON.stringify(entries));
     for (const entry of entries) {
         const id = entry.id ?? entry.parent_id + '.' + entry.tool_id;
         const command = entry.command ?? entry.name + ' ' + JSON.stringify(entry.arguments);
-        if (action === '-o') {
-            if (entry.incomplete) throw Error('Incomplete @' + id + ': ' + entry.incomplete);
-            process.stdout.write(entry.output);
-        } else if (action === '-c') {
+        if ((action === '-o' || action === '-a') && entry.incomplete)
+            throw Error('Incomplete @' + id + ': ' + entry.incomplete);
+        if (action === '-c' || action === '-a') {
             const code = entry.name === 'python' && entry.arguments?.code;
             if (typeof code !== 'string') console.log(command);
             else {
                 const source = process.stdout.isTTY ? stripVTControlCharacters(code) : code;
                 process.stdout.write(source + (source.endsWith('\n') ? '' : '\n'));
             }
+            if (action === '-c') continue;
         }
-        else if (list) console.log('@' + id, entry.incomplete ? '?' : entry.exit_code, command.split('\n')[0]);
+        if (action === '-o' || action === '-a') {
+            process.stdout.write(entry.output);
+            if (action === '-a' && entry !== entries.at(-1) && entry.output && !entry.output.endsWith('\n'))
+                process.stdout.write('\n');
+        } else if (list) console.log('@' + id, entry.incomplete ? '?' : entry.exit_code, command.split('\n')[0]);
         else {
             console.log(process.stdout.isTTY ? '@' + id + ' ' + command : command);
             if (entry.incomplete) console.error('[incomplete] ' + entry.incomplete);

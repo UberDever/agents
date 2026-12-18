@@ -103,6 +103,10 @@ test('local -i range includes original Python and an empty response retries with
         { encoding: 'utf8', env: { YOU_HISTORY: dir } });
     assert.equal(source.status, 0, source.stderr);
     assert.equal(source.stdout, code + '\n');
+    const both = spawnSync(process.execPath, [join(import.meta.dirname, '../history.mjs'), '-a', '2.2'],
+        { encoding: 'utf8', env: { YOU_HISTORY: dir } });
+    assert.equal(both.status, 0, both.stderr);
+    assert.equal(both.stdout, code + '\nTrue\n');
 });
 
 test('programming questions use direct answers, including follow-ups to a REPL', t => {

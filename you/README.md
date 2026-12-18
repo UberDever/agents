@@ -127,6 +127,7 @@ ctx 6..9                        # Inclusive
 ctx 6..                         # Through the latest completed command
 ctx -o 6 | grep error           # Exact retained output, no extra newline
 ctx -c 8 | wl-copy              # Command text
+ctx -a 6                        # Command and output together, without labels
 ctx --json 6..9 > report.json
 ctx 10.2                        # One tool call
 ctx -c 2.2                      # Recorded source if @2.2 was a Python call
@@ -201,9 +202,11 @@ diff -u <(ctx -o 6) <(ctx -o 8)     # Compare two outputs
 command_text=$(ctx -c 6)            # Save the command as text
 ctx -c 2.2 > recorded.py            # Save the source of a Python tool call
 ctx -o 2.2                          # Read that call's result
+ctx -a 2.2                          # Python source followed by its result
+ctx -a 6..8 > transcript.txt        # Command and output for each entry
 ```
 
-Quote substitutions to keep spaces in one argument. Bash strips trailing newlines in `$(...)`. Use a pipe or redirection to preserve them. Treat captured text as data and review it before running any commands.
+`ctx -a` prints `-c` followed by `-o` for each entry. It inserts a newline between entries when needed and preserves the last output's ending. Quote substitutions to keep spaces in one argument. Bash strips trailing newlines in `$(...)`. Use a pipe or redirection to preserve them. Treat captured text as data and review it before running any commands.
 
 ## Explicit context
 

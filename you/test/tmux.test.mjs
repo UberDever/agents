@@ -111,6 +111,17 @@ test('standalone clear records empty output, but a lost boundary still warns', a
     assert.equal(entry(5).output, 'recovered\n');
 });
 
+test('ctx -a combines command and output and separates entries without changing the last ending', async t => {
+    const { run, read, entry } = await shell(t);
+    await run('printf first');
+    await run(':');
+    await run('printf last');
+    await run('ctx -a 1..3 > "$HOME/result"');
+    assert.equal(read('result'), 'printf first\nfirst\n:\nprintf last\nlast');
+    await run('ctx -a 1');
+    assert.equal(entry(5).output, 'printf first\nfirst');
+});
+
 test('session isolation, manual context, eviction, pause, clear and pipes', async t => {
     const a = await shell(t, 'YOU_HISTORY_COUNT=3');
     const b = await shell(t);
