@@ -49,9 +49,24 @@ function record(entry) {
     return '(entry ' + entry.id + (entry.id < 10 ? ' ' : '') + fields + warning + ')';
 }
 
-export async function prepareRequest(prompt, specs = [], render = formatRequest) {
+export async function prepareRequest(prompt, specs = [], render = formatRequest, chatWindow = 0) {
     const entries = resolveHistory([...specs, ...inline(prompt)], { rangeTools: true });
-    return render(prompt, entries, await readContext());
+    const manual = await readContext();
+    if (chatWindow && process.env.YOU_HISTORY) {
+        // Explicit references take priority. Fill the rest with recent records.
+        const key = e => e.tool_id ? e.parent_id + '.' + e.tool_id : String(e.id);
+        const selected = new Set(entries.map(key));
+        let remaining = Math.floor(chatWindow * 0.7 * 2.5) - Buffer.byteLength(render(prompt, entries, manual));
+        const all = resolveHistory([], { all: true });
+        for (const entry of all.reverse()) {
+            if (selected.has(key(entry))) continue;
+            remaining -= Buffer.byteLength(record(entry));
+            if (remaining < 0) break;
+            entries.push(entry);
+        }
+        entries.sort((a, b) => (a.parent_id ?? a.id) - (b.parent_id ?? b.id) || (a.tool_id ?? 0) - (b.tool_id ?? 0));
+    }
+    return render(prompt, entries, manual);
 }
 
 function formatContext(entries, manual) {

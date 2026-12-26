@@ -7,7 +7,7 @@ import test from 'node:test';
 import { createTools, toolMode } from '../lib/tools.mjs';
 
 // Use the real Pi agent and adapter. Replace only HTTP and forbid network access.
-function mockOllama(t, firstDelta, env = {}) {
+function mockOllama(t, firstDelta, env = {}, tokenLimit = false) {
     const dir = mkdtempSync(join(tmpdir(), 'you-local-'));
     t.after(() => rmSync(dir, { recursive: true, force: true }));
     writeFileSync(dir + '/mock.mjs', `
@@ -18,6 +18,10 @@ function mockOllama(t, firstDelta, env = {}) {
             writeFileSync(process.env.YOU_HISTORY + '/input' + n, opts.body);
             const delta = n++ ? { content: 'done' } : ${JSON.stringify(firstDelta)};
             const event = { choices: [{ index: 0, delta, finish_reason: delta.tool_calls ? 'tool_calls' : 'stop' }] };
+            if (n === 1 && ${tokenLimit}) {
+                event.choices[0].finish_reason = 'length';
+                event.usage = { prompt_tokens: 32, completion_tokens: 1024, total_tokens: 1056 };
+            }
             return new Response('data: ' + JSON.stringify(event) + '\\n\\ndata: [DONE]\\n\\n', {
                 headers: { 'Content-Type': 'text/event-stream' },
             });
@@ -78,9 +82,10 @@ test('specialist benchmark sends the default 4B sampling settings to other tags'
 test('thinking budget continues the same user request once without thinking', t => {
     const { run, input } = mockOllama(t, { reasoning_content: 'partial' }, { YOU_THINK_SECONDS: '0.0000001' });
     const result = run('--think', 'Write a sorting function in Python');
-    assert.match(result.stderr, /Thinking limit reached/);
+    assert.match(result.stderr, /Thinking timeout reached \(\d+\.\ds thinking, ~3 tokens generated this turn\)/);
     assert.equal(result.stdout, 'done\n');
-    assert.deepEqual(input(1).messages, input(0).messages);
+    assert.deepEqual(input(1).messages.slice(0, -2), input(0).messages);
+    assert.match(input(1).messages.at(-2).content, /partial/);
     assert.equal(input(1).reasoning_effort, 'none');
 });
 
@@ -291,4 +296,46 @@ test('which skips non-executable files without invoking the first executable', a
     assert.equal(result.content[0].text, dir + '/bin/go');
     assert.throws(() => readFileSync(dir + '/executed'), { code: 'ENOENT' });
     assert.match((await which.execute('call2', { name: 'missing' })).content[0].text, /PATH/);
+});
+
+test('chat includes retained shell and assistant history once, with tools opt-in', t => {
+    const { run, input, dir } = mockOllama(t, { content: 'ok' });
+    run('--chat', 'hello');
+    assert.match(input(0).messages[0].content, /conversational/);
+    const save = entry => writeFileSync(dir + '/' + entry.id + '.json', JSON.stringify(entry));
+    save({ id: 1, cwd: '/', command: 'pwd', output: '/' });
+    save({ id: 3, request: 'hello', output: 'hi', tools: [
+        { parent_id: 3, tool_id: 1, name: 'ls', arguments: {}, output: 'sample' },
+    ] });
+    run('--chat', '--think', 'where is the board from @3?');
+    const { messages, tools } = input(0);
+    assert.equal(input(0).temperature, 0.6);
+    assert.doesNotMatch(messages[0].content, /turn-based|updated state|Give code/);
+    assert.ok(!tools?.length);
+    const text = messages.at(-1).content[0].text;
+    assert.match(text, /cmd pwd.*request hello.*answer hi.*sample/);
+    assert.equal(text.match(/answer hi/g).length, 1);
+    run('--chat', '--tools', 'hello');
+    assert.ok(input(0).tools.length);
+});
+
+test('thinking timeout carries the local draft into finalization only', t => {
+    const { run, input, dir } = mockOllama(t, { reasoning_content: 'draft-marker' }, { YOU_THINK_SECONDS: '0.000000001' });
+    mkdirSync(dir + '/2.pending');
+    writeFileSync(dir + '/2.pending/start', '');
+    const result = run('--chat', '--think', 'original prompt');
+    assert.equal(result.stdout.trim(), 'done');
+    const { messages } = input(1);
+    assert.match(JSON.stringify(messages), /original prompt/);
+    assert.equal(messages.at(-2).role, 'assistant');
+    assert.match(messages.at(-2).content, /draft-marker/);
+    assert.doesNotMatch(readFileSync(dir + '/2.pending/assistant', 'utf8'), /draft-marker/);
+});
+
+test('chat reports token exhaustion with the server count before the timeout', t => {
+    const { run } = mockOllama(t, { reasoning_content: 'partial' }, { YOU_THINK_SECONDS: '600' }, true);
+    const result = run('--chat', '--think', 'hello');
+    assert.match(result.stderr, /Token limit reached \(\d+\.\ds thinking, 1024 tokens generated this turn\)/);
+    assert.doesNotMatch(result.stderr, /Thinking timeout/);
+    assert.equal(result.stdout, 'done\n');
 });

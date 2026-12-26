@@ -88,6 +88,9 @@ Favor short feedback loops. Scale planning to uncertainty and consequence.
 - Work in small, verifiable increments. Revise plans as evidence changes.
 - Use relevant skills and their required procedures. Explicit user instructions
   and shared/project workflow, artifact-location, and repository rules override skill defaults.
+- Load or use a corporate skill only when the user explicitly asks you to use it
+  for the current task. This rule overrides automatic skill triggers. Corporate
+  skills include `agentic-search`, `aisuite`, `arc`, `mcp-docs`, `tracker-mcp`, and `wiki`.
 - Before adding, changing, or removing agent directions, use `evolve-instructions`.
   Integrate the change into existing rules and check affected behavior.
 - Verify outcomes before reporting completion.

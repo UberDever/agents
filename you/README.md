@@ -2,6 +2,14 @@
 
 Turn a Bash session in tmux into numbered history. Use `ctx` to retrieve commands and output offline. The setup below runs `you` locally through Ollama and provides `you-codex` for Codex CLI.
 
+## Conversation
+
+Run `you --chat "Let’s play tic-tac-toe. You start as X."` and then `you --chat "I play O in the center."` Each call uses the current shell’s numbered history from @1, including ordinary commands, outputs, previous answers and potentially sensitive tool inputs and results. Older records drop out as history expires or the context budget fills. Explicit references take priority. There is no separate chat store. Without numbered history, calls have no automatic recall.
+
+With `--chat --think`, thinking defaults to 15 seconds. Set `YOU_THINK_SECONDS` to override it. If thinking runs out of time or tokens before an answer, the assistant uses the unfinished notes to generate a direct answer.
+
+Local inspection tools are disabled for the current turn unless you add `--tools`. This does not exclude past tool results. Use a new tmux pane for an isolated conversation.
+
 ## Setup
 
 These instructions target x86-64 Debian 13 or Devuan 6 with Bash 5.2, `promptvars` enabled and tmux 3.5a. No changes to tmux configuration are needed. On tmux 3.2, capture strips trailing spaces from each line because tmux pads joined rows.
@@ -255,7 +263,7 @@ The local CLI uses the wording of the current request to decide whether to offer
 * The `man` tool searches the rendered page for literal text across wrapped lines and keeps option names with their descriptions. Short flags such as `-l` and `-L` are case sensitive. The tool includes the manual path in its evidence. The `docs` tool checks `man -w` and lists top-level files under matching package names in `/usr/share/doc`. A missing match only describes the source searched.
 * Python runs in Bubblewrap with read-only access to the current directory and home, including hidden files and credentials. File tools run on the host. Use `--no-tools` to prevent inspection. Selected history and manual context still go to the model.
 * `--code` generates Bash without tools. For a snippet in another language, ask normally or use `--no-tools`.
-* `--think` allows 120 seconds of streamed reasoning by default. Use `YOU_THINK_SECONDS=12 you --think 'Review app.mjs'` for the previous limit. At the limit the CLI discards the unfinished draft and answers directly using the same request and completed tool results. This can change the approach. The limit excludes model loading, queueing, tool calls and final text. Type a correction and press Enter to interrupt generation. A blank line resumes the current answer. An empty answer retries once with tools disabled.
+* `--think` allows 120 seconds of streamed reasoning by default. Use `YOU_THINK_SECONDS=12 you --think 'Review app.mjs'` for the previous limit. At the limit the CLI sends the original request, completed tool results and unverified draft notes to the local model for a direct answer. Long notes retain their beginning and end. The notes are not added to numbered history. The retry message distinguishes a thinking timeout from a token limit. It shows cumulative thinking time and the interrupted model turn’s output tokens. A tilde marks an estimate from streamed notes when Ollama omits usage. The limit excludes model loading, queueing, tool calls and final text. Type a correction and press Enter to interrupt generation. A blank line resumes the current answer. An empty answer retries once with tools disabled.
 
 The [experiment archive](experiments/README.md) contains the [history prompt trials](experiments/prompts/README.md), the [64-probe model comparison](experiments/specialists/probes64.md), earlier results, benchmark scripts and [Ollama presets](experiments/modelfiles/).
 

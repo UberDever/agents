@@ -94,8 +94,8 @@ export function inline(request) {
 
 // Snapshot completed IDs once. Never expand a range by looping up to an
 // untrusted endpoint, or search for further references inside a record.
-export function resolveHistory(specs, { rangeTools = false } = {}) {
-    if (!specs.length) return [];
+export function resolveHistory(specs, { rangeTools = false, all = false } = {}) {
+    if (!all && !specs.length) return [];
     const available = ids(), wanted = new Map(), full = new Set();
     function add(id, tool = 0) {
         if (!wanted.has(id)) wanted.set(id, new Set());
@@ -117,9 +117,10 @@ export function resolveHistory(specs, { rangeTools = false } = {}) {
     }
     const selected = [];
     for (const id of available) {
+        if (all) add(id);
         if (!wanted.has(id)) continue;
         const { tools = [], ...entry } = JSON.parse(readFileSync(join(store(), id + '.json'), 'utf8'));
-        if (full.has(id)) {
+        if (all || full.has(id)) {
             for (let i = 1; i <= tools.length; i++) add(id, i);
         }
         for (const index of [...wanted.get(id)].sort((a, b) => a - b)) {
